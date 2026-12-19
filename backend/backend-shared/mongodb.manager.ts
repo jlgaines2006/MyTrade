@@ -1,22 +1,27 @@
 import { MongoClient, ServerApiVersion } from "mongodb";
 import type { Db, MongoClientOptions } from "mongodb";
+import { LogManager } from "./log.manager";
 
 export class MongoDBManager {
+
     private static _instance: MongoDBManager | undefined;
 
     private readonly _client: MongoClient;
     private readonly _logging: boolean;
     private _isConnected: boolean = false;
+    private readonly _logManager: LogManager;
 
     private constructor(
-        uri: string,
+        logManager: LogManager,
         logging: boolean = true,
         options: MongoClientOptions = {}
     ) {
+        const uri = process.env.MONGODB_URI;
         if (!uri || uri.trim().length === 0) {
             throw new Error("MongoDB URI is required.");
         }
 
+        this._logManager = logManager;
         this._logging = logging;
         this._client = new MongoClient(uri, {
             serverApi: {
@@ -30,33 +35,30 @@ export class MongoDBManager {
 
         if (this._logging) {
             this._client.on("commandStarted", (event) => {
-                console.log(`[MongoDB] ${event.commandName} (${event.databaseName})`);
+                this._logManager.info(`[MongoDB] ${event.commandName} ${event.databaseName}`);
             });
             this._client.on("commandFailed", (event) => {
-                console.error(
-                    `[MongoDB] ${event.commandName} failed (${event.duration}ms):`,
-                    event.failure
-                );
+                this._logManager.error(`[MongoDB] ${event.commandName} ${event.databaseName}`);
             });
         }
     }
 
     // Creates a separate connection instance without overwriting the global singleton
     public static createNewConnection(
-        uri: string,
+        logManager: LogManager,
         logging: boolean = true,
         options: MongoClientOptions = {}
     ): MongoDBManager {
-        return new MongoDBManager(uri, logging, options);
+        return new MongoDBManager(logManager, logging, options);
     }
 
     public static getInstance(
-        uri: string,
+        logManager: LogManager,
         logging: boolean = true,
         options: MongoClientOptions = {}
     ): MongoDBManager {
         if (!MongoDBManager._instance) {
-            MongoDBManager._instance = new MongoDBManager(uri, logging, options);
+            MongoDBManager._instance = new MongoDBManager(logManager, logging, options);
         }
         return MongoDBManager._instance;
     }
@@ -64,7 +66,7 @@ export class MongoDBManager {
     public static getClient(): MongoClient {
         if (!MongoDBManager._instance) {
             throw new Error(
-                "MongoDBManager has not been initialized. Call getInstance(uri) first."
+                "MongoDBManager has not been initialized. Call getInstance() first."
             );
         }
         return MongoDBManager._instance.getClient();
@@ -73,27 +75,28 @@ export class MongoDBManager {
     public static getDb(dbName?: string): Db {
         if (!MongoDBManager._instance) {
             throw new Error(
-                "MongoDBManager has not been initialized. Call getInstance(uri) first."
+                "MongoDBManager has not been initialized. Call getInstance() first."
             );
         }
         return MongoDBManager._instance.getDb(dbName);
     }
 
-    public connect(): MongoClient {
+    public async connect(): Promise<MongoClient> {
         if (!this._isConnected) {
-            this._client
-                .connect()
-                .then((client) => {
-                    if (this._logging) {
-                        console.log("[MongoDB] Connected.");
-                    }
-                    this._isConnected = true;
-                    return client;
-                })
-                .catch((err) => {
-                    this._isConnected =false;
-                    throw err;
-                });
+            try {
+                const client = await this._client.connect();
+                this._isConnected = true;
+                if (this._logging) {
+                    this._logManager.info("[MongoDB] Connected.");
+                }
+                return client;
+            } catch (err) {
+                this._isConnected = false;
+                if (this._logging) {
+                    this._logManager.error("[MongoDB] Connection failed.");
+                }
+                throw err;
+            }
         }
         return this._client;
     }
@@ -106,19 +109,17 @@ export class MongoDBManager {
         return dbName ? this._client.db(dbName) : this._client.db();
     }
 
-    public close(): Promise<void> {
-        return this._client
-            .close()
-            .then(() => {
-                if (this._logging) {
-                    console.log("[MongoDB] Connection closed.");
-                }
-            })
-            .finally(() => {
-                this._isConnected =false;
-                if (MongoDBManager._instance === this) {
-                    MongoDBManager._instance = undefined;
-                }
-            });
+    public async close(): Promise<void> {
+        try {
+            await this._client.close();
+            if (this._logging) {
+                this._logManager.info("[MongoDB] Connection closed.");
+            }
+        } finally {
+            this._isConnected = false;
+            if (MongoDBManager._instance === this) {
+                MongoDBManager._instance = undefined;
+            }
+        }
     }
 }

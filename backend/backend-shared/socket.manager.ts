@@ -1,13 +1,13 @@
 import express from "express";
 
-import {LogManager} from "../../backend-shared/LogManager";
+import {LogManager} from "./log.manager";
 
-export class SocketListener {
+export class SocketManager {
 
-    private _logManager!:LogManager;
+    public _logManager!:LogManager;
     public app!:express.Application;
     private readonly _io:any;
-    private static _instance:SocketListener
+    private static _instance:SocketManager
 
     get io():any {
         return this._io;
@@ -22,19 +22,22 @@ export class SocketListener {
     }
 
 
-    public static getInstance(http:any,server:any):SocketListener {
-        if (!SocketListener._instance) {
-            SocketListener._instance=new SocketListener(http,server);
+    public static getInstance(http:any,server:any,logManager:LogManager):SocketManager {
+        if (!SocketManager._instance) {
+            SocketManager._instance=new SocketManager(http,server);
         }
 
-        return SocketListener._instance;
+        return SocketManager._instance;
     }
 
     public listen() {
-        this._logManager=LogManager.getInstance(configData.get('logManager.level'),configData.get('logManager.includeConsole'));
+        const logLevel = process.env.LOG_LEVEL ?? "info";
+        const includeConsole =
+            process.env.LOG_INCLUDE_CONSOLE?.trim().toLowerCase() === "true";
+        this._logManager=LogManager.getInstance(logLevel,includeConsole);
         this._logManager.info("Starting SocketIO Listener","SocketListener.listen");
 
-        this._io.on("connection", socket=> {
+        this._io.on("connection", (socket:any)=> {
             this.listenConnection(socket);
             this.listenJoinRoom(socket);
             this.listenLeaveRoom(socket);
@@ -60,18 +63,34 @@ export class SocketListener {
 
     public listenJoinRoom(socket:any) {
 
-        socket.on('join',room=>{
+        socket.on('join',(room:string)=>{
             socket.join(room);
-            // join the room and then send data ..
         })
     }
 
     public listenLeaveRoom(socket:any) {
-        socket.on('leave',room=>{
+        socket.on('leave',(room:string)=>{
             socket.leave(room);
-            // join the room and then send data ..
         })
     }
+
+    private privatePublish<T>(room: string, event: string, payload: T): void {
+        this._io.to(room).emit(event, payload);
+    }
+
+    public publish<T>(room: string, event: string, payload: T): void {
+        if (!SocketManager._instance) {
+            this._logManager.error("SocketManager has not been initialized.","SocketManager");
+
+            throw new Error(
+                "SocketManager has not been initialized."
+            );
+
+        }
+        this.privatePublish(room, event, payload);
+    }
+
+
 
 
 

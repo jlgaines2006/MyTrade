@@ -1,9 +1,9 @@
 import moment from "moment";
 
-const errorLog = require('./Logging').errorlog;
-const infoLog = require('./Logging').infoLog;
-const debugLog = require('./Logging').infoLog;
-const statsLog = require('./Logging').statsLog;
+const errorLog = require('./logging.library').errorlog;
+const infoLog = require('./logging.library').infoLog;
+const debugLog = require('./logging.library').infoLog;
+const statsLog = require('./logging.library').statsLog;
 
 export class LogManager {
 
