@@ -6,7 +6,7 @@ import { Trade } from "./trade.model";
 export class TradePage {
 
     public static readonly DefaultPageNumber = 1;
-    public static readonly DefaultPageSize = 50;
+    public static readonly DefaultPageSize = 20;
 
     public trades: Trade[] = [];
     public totalItems: number = 0;

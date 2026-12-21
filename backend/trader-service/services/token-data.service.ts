@@ -65,10 +65,10 @@ export class TokenDataService extends BaseService {
     }
 
     /// <summary>
-    /// Returns the user ID for a valid token and renews its inactivity timer.
+    /// Returns the user ID for a valid token and optionally renews its inactivity timer.
     /// Returns undefined for an unknown or expired token.
     /// </summary>
-    public getUserIdByToken(token: string): string | undefined {
+    public getUserIdByToken(token: string, refreshExpiry: boolean = true): string | undefined {
         const tokenData = this._tokens.get(token);
 
         if (!tokenData) {
@@ -80,8 +80,10 @@ export class TokenDataService extends BaseService {
             return undefined;
         }
 
-        tokenData.expiresAt = Date.now() + TokenDataService._tokenExpiryMs;
-        tokenData.timer.refresh();
+        if (refreshExpiry) {
+            tokenData.expiresAt = Date.now() + TokenDataService._tokenExpiryMs;
+            tokenData.timer.refresh();
+        }
 
         return tokenData.userId;
     }

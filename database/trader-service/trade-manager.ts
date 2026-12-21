@@ -51,12 +51,12 @@ export class TradeManager {
     }
 
 
-    public updateTrade(user: string, id: string, trade: Trade): Promise<boolean> {
+    public updateTrade(user: string, id: string, trade: Trade): Promise<Trade | undefined> {
         const cleanId = id.trim();
         const cleanUser = user.trim();
 
         if (!cleanUser || !ObjectId.isValid(cleanId)) {
-            return Promise.resolve(false);
+            return Promise.resolve(undefined);
         }
 
         const updatedFields: Partial<Trade> = {
@@ -75,25 +75,26 @@ export class TradeManager {
                 const db = this._mongoDbManager.getDb("MyTrades");
                 const collection = db.collection<Trade>("trades");
 
-                return collection.updateOne(
+                return collection.findOneAndUpdate(
                     { _id: new ObjectId(cleanId), trader: cleanUser },
-                    { $set: updatedFields }
+                    { $set: updatedFields },
+                    { returnDocument: "after", includeResultMetadata: false }
                 );
             })
-            .then((result) => result.acknowledged && result.matchedCount > 0)
+            .then((updatedTrade) => updatedTrade ?? undefined)
             .catch((error) => {
                 this._logManager?.error(`[updateTrade] Failed to update trade ${cleanId} for ${cleanUser}: ${error}`);
-                return false;
+                return undefined;
             });
     }
 
 
-    public cancelTrade(user: string, id: string): Promise<boolean> {
+    public cancelTrade(user: string, id: string): Promise<Trade | undefined> {
         const cleanId = id.trim();
         const cleanUser = user.trim();
 
         if (!cleanUser || !ObjectId.isValid(cleanId)) {
-            return Promise.resolve(false);
+            return Promise.resolve(undefined);
         }
 
         return this._mongoDbManager
@@ -102,54 +103,58 @@ export class TradeManager {
                 const db = this._mongoDbManager.getDb("MyTrades");
                 const collection = db.collection<Trade>("trades");
 
-                return collection.updateOne(
+                return collection.findOneAndUpdate(
                     { _id: new ObjectId(cleanId), trader: cleanUser, status: "ACTIVE" },
-                    { $set: { status: "CANCELLED", updatedAt: new Date().toISOString() } }
+                    { $set: { status: "CANCELLED", updatedAt: new Date().toISOString() } },
+                    { returnDocument: "after", includeResultMetadata: false }
                 );
             })
-            .then((result) => result.acknowledged && result.matchedCount > 0)
+            .then((cancelledTrade) => cancelledTrade ?? undefined)
             .catch((error) => {
                 this._logManager?.error(`[cancelTrade] Failed to cancel trade ${cleanId} for ${cleanUser}: ${error}`);
-                return false;
+                return undefined;
             });
     }
 
 
-    public cancelMany(user: string, ids: string[]): Promise<number> {
+    public cancelMany(user: string, ids: string[]): Promise<Trade[]> {
         const cleanUser = user.trim();
-        const validObjectIds = ids
-            .map((id) => id.trim())
-            .filter((id) => ObjectId.isValid(id))
-            .map((id) => new ObjectId(id));
-
-        if (!cleanUser || validObjectIds.length === 0) {
-            return Promise.resolve(0);
+        if (!cleanUser) {
+            return Promise.resolve([]);
         }
 
-        return this._mongoDbManager
-            .connect()
-            .then(() => {
-                const db = this._mongoDbManager.getDb("MyTrades");
-                const collection = db.collection<Trade>("trades");
+        const validIds = new Set<string>();
 
-                return collection.updateMany(
-                    {
-                        _id: { $in: validObjectIds },
-                        trader: cleanUser,
-                        status: "ACTIVE",
-                    },
-                    {
-                        $set: {
-                            status: "CANCELLED",
-                            updatedAt: new Date().toISOString(),
-                        },
+        for (const id of ids) {
+            if (typeof id === "string") {
+                const cleanId = id.trim();
+
+                if (ObjectId.isValid(cleanId)) {
+                    validIds.add(new ObjectId(cleanId).toHexString());
+                }
+            }
+        }
+
+        const cancellations: Promise<Trade | undefined>[] = [];
+        for (const tradeId of validIds) {
+            cancellations.push(this.cancelTrade(cleanUser, tradeId));
+        }
+
+        return Promise.all(cancellations)
+            .then((results) => {
+                const cancelledTrades: Trade[] = [];
+
+                for (const trade of results) {
+                    if (trade) {
+                        cancelledTrades.push(trade);
                     }
-                );
+                }
+
+                return cancelledTrades;
             })
-            .then((result) => (result.acknowledged ? result.modifiedCount : 0))
             .catch((error) => {
                 this._logManager?.error(`[cancelMany] Failed to cancel trades for ${cleanUser}: ${error}`);
-                return 0;
+                return [];
             });
     }
 
@@ -212,30 +217,35 @@ export class TradeManager {
     }
 
 
-    public getTradeById(user: string, id: string): Promise<Trade | undefined> {
+    /// <summary>
+    /// Retrieves the page for a trade identified by its owner and document ID.
+    /// At most one trade matches the filter.
+    /// </summary>
+    public getTradeById(
+        user: string,
+        id: string,
+        pageNumber: number = TradePage.DefaultPageNumber,
+        pageSize: number = TradePage.DefaultPageSize
+    ): Promise<TradePage> {
+        if (!TradePage.IsValidPagination(pageNumber, pageSize)) {
+            return Promise.reject(new RangeError("Invalid trade pagination parameters."));
+        }
+
         const cleanId = id.trim();
         const cleanUser = user.trim();
 
         if (!cleanUser || !ObjectId.isValid(cleanId)) {
-            return Promise.resolve(undefined);
+            const result = new TradePage(pageNumber, pageSize);
+            return Promise.resolve(result);
         }
 
-        return this._mongoDbManager
-            .connect()
-            .then(() => {
-                const db = this._mongoDbManager.getDb("MyTrades");
-                const collection = db.collection<Trade>("trades");
+        const filter: Filter<Trade> = {
+            _id: new ObjectId(cleanId),
+            trader: cleanUser,
+        };
 
-                return collection.findOne({
-                    _id: new ObjectId(cleanId),
-                    trader: cleanUser,
-                });
-            })
-            .then((trade) => trade ?? undefined)
-            .catch((error) => {
-                this._logManager?.error(`[getTradeById] Failed to fetch trade ${cleanId} for ${cleanUser}: ${error}`);
-                return undefined;
-            });
+        const result = this.getTradePage(filter, pageNumber, pageSize);
+        return result;
     }
 
     /// <summary>
@@ -265,6 +275,18 @@ export class TradeManager {
             filter.side = side.trim() as Trade["side"];
         }
 
+        const result = this.getTradePage(filter, pageNumber, pageSize);
+        return result;
+    }
+
+    /// <summary>
+    /// Applies the same pagination query and matching totals to any trade filter.
+    /// </summary>
+    private getTradePage(
+        filter: Filter<Trade>,
+        pageNumber: number,
+        pageSize: number
+    ): Promise<TradePage> {
         const skip = (pageNumber - 1) * pageSize;
 
         return this._mongoDbManager
@@ -291,7 +313,7 @@ export class TradeManager {
                 return result;
             })
             .catch((error) => {
-                this._logManager?.error(`[getTrades] Failed to fetch trades: ${error}`);
+                this._logManager?.error(`[getTradePage] Failed to fetch trades: ${error}`);
                 const result = new TradePage(pageNumber, pageSize);
                 return result;
             });

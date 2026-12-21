@@ -1,8 +1,14 @@
 export class RoomConstants {
-    public static VIEW: string = "ViewTradeRoom";
-    public static CREATE: string = "CreateTradeRoom";
-    public static AMEND:string = "AmendTradeRoom";
-    public static CANCEL:string = "CancelTradeRoom";
+    public static TRADES: string = "TradesRoom";
     public static PRICES: string = "PricesRoom";
+
+    /// <summary>
+    /// Returns the private trade room name for the authenticated user.
+    /// </summary>
+    public static getTradeRoom(userId: string): string {
+        const room = RoomConstants.TRADES + ":" + userId.trim().toLowerCase();
+
+        return room;
+    }
 
 }

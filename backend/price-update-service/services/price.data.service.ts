@@ -1,6 +1,5 @@
 import { LogManager } from "../../backend-shared/log.manager";
 import { SocketManager } from "../../backend-shared/socket.manager";
-import { MongoDBManager } from "../../backend-shared/mongodb.manager";
 import { Price } from "../../backend-models/price.model";
 import { PriceServiceBase } from "./price.service.base";
 import { NumberLibrary } from "../../backend-common/numeric.library";

@@ -3,6 +3,11 @@ import express from "express";
 import {LogManager} from "./log.manager";
 
 export type RoomJoinedHandler = (socket: any, room: string) => void;
+export type RoomAuthorizationHandler = (
+    room: string,
+    token: string,
+    refreshExpiry: boolean
+) => string | undefined;
 
 export class SocketManager {
 
@@ -10,6 +15,7 @@ export class SocketManager {
     public app!:express.Application;
     private readonly _io:any;
     private static _instance:SocketManager
+    private _roomAuthorizationHandler?: RoomAuthorizationHandler;
 
     get io():any {
         return this._io;
@@ -17,10 +23,23 @@ export class SocketManager {
 
 
     constructor(http:any,server:any) {
-        const origins ="*.*";
-        this._io = require("socket.io")(http);
-        this._io.origins(origins)
-        this._io.set('origins',origins);
+        const corsCheck = process.env.ENABLECORSCHECK === "true";
+
+        const corsWhiteList = [
+            "http://localhost:" + process.env.HTTPLISTENER_PORT
+        ];
+
+        const configuredOrigins =
+            process.env.HTTPLISTENER_CORS_WHITELIST ?? "*";
+
+        const origins = corsWhiteList.concat(configuredOrigins.split(","));
+
+        this._io = require("socket.io")(http, {
+            cors: {
+                origin: corsCheck ? origins : true,
+                credentials: true
+            }
+        });
     }
 
 
@@ -32,7 +51,11 @@ export class SocketManager {
         return SocketManager._instance;
     }
 
-    public listen(onRoomJoined?: RoomJoinedHandler) {
+    public listen(
+        onRoomJoined?: RoomJoinedHandler,
+        roomAuthorizationHandler?: RoomAuthorizationHandler
+    ) {
+        this._roomAuthorizationHandler = roomAuthorizationHandler;
         const logLevel = process.env.LOG_LEVEL ?? "info";
         const includeConsole =
             process.env.LOG_INCLUDE_CONSOLE?.trim().toLowerCase() === "true";
@@ -49,7 +72,9 @@ export class SocketManager {
     public listenConnection(socket:any) {
         let address = socket.handshake.address;
         this._logManager.info('New connection from ' + address ,"SocketListener.connection");
-        socket.join("connectedUsers");
+        if (!this._roomAuthorizationHandler) {
+            socket.join("connectedUsers");
+        }
     }
 
     public disconnectUser(token:string) {
@@ -65,8 +90,34 @@ export class SocketManager {
 
     public listenJoinRoom(socket:any, onRoomJoined?: RoomJoinedHandler) {
 
-        socket.on('join',(room:string)=>{
-            socket.join(room);
+        socket.on('join',(room:string, token?:string)=>{
+            if (typeof room !== "string" || !room.trim()) {
+                socket.emit("error", { message: "Room is required" });
+                return;
+            }
+
+            let joinRoom = room;
+
+            if (this._roomAuthorizationHandler) {
+                if (typeof token !== "string" || !token) {
+                    socket.emit("error", { message: "Authorization required" });
+                    return;
+                }
+
+                const authorizedRoom = this._roomAuthorizationHandler(room, token, true);
+                if (!authorizedRoom) {
+                    socket.emit("error", { message: "Room authorization failed" });
+                    return;
+                }
+
+                this.leaveAuthorizedRoom(socket);
+                socket.data.requestedRoom = room;
+                socket.data.authorizedRoom = authorizedRoom;
+                socket.data.roomToken = token;
+                joinRoom = authorizedRoom;
+            }
+
+            socket.join(joinRoom);
             if (onRoomJoined) {
                 onRoomJoined(socket, room);
             }
@@ -75,12 +126,62 @@ export class SocketManager {
 
     public listenLeaveRoom(socket:any) {
         socket.on('leave',(room:string)=>{
+            if (this._roomAuthorizationHandler) {
+                if (socket.data.requestedRoom === room) {
+                    this.leaveAuthorizedRoom(socket);
+                }
+                return;
+            }
+
             socket.leave(room);
         })
     }
 
+    /// <summary>
+    /// Leaves the socket's authenticated room and clears its authorization state.
+    /// </summary>
+    private leaveAuthorizedRoom(socket:any): void {
+        if (socket.data.authorizedRoom) {
+            socket.leave(socket.data.authorizedRoom);
+        }
+
+        delete socket.data.requestedRoom;
+        delete socket.data.authorizedRoom;
+        delete socket.data.roomToken;
+    }
+
     private privatePublish<T>(room: string, event: string, payload: T): void {
-        this._io.to(room).emit(event, payload);
+        if (!this._roomAuthorizationHandler) {
+            this._io.to(room).emit(event, payload);
+            return;
+        }
+
+        const members = this._io.sockets.adapter.rooms.get(room);
+        if (!members) {
+            return;
+        }
+
+        for (const socketId of members) {
+            const socket = this._io.sockets.sockets.get(socketId);
+            if (!socket) {
+                continue;
+            }
+
+            const requestedRoom = socket.data.requestedRoom;
+            const roomToken = socket.data.roomToken;
+
+            if (socket.data.authorizedRoom !== room) {
+                socket.leave(room);
+                continue;
+            }
+
+            if (this._roomAuthorizationHandler(requestedRoom, roomToken, false) !== room) {
+                this.leaveAuthorizedRoom(socket);
+                continue;
+            }
+
+            socket.emit(event, payload);
+        }
     }
 
     public publish<T>(room: string, event: string, payload: T): void {
