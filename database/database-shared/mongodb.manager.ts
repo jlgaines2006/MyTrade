@@ -1,6 +1,6 @@
 import { MongoClient, ServerApiVersion } from "mongodb";
 import type { Db, MongoClientOptions } from "mongodb";
-import { LogManager } from "./log.manager";
+import { LogManager } from "../../backend/backend-shared/log.manager";
 
 export class MongoDBManager {
 
@@ -14,7 +14,7 @@ export class MongoDBManager {
     private constructor(
         logManager: LogManager,
         logging: boolean = true,
-        options: MongoClientOptions = {}
+        options?: MongoClientOptions
     ) {
         const uri = process.env.MONGODB_URI;
         if (!uri || uri.trim().length === 0) {
@@ -47,7 +47,7 @@ export class MongoDBManager {
     public static createNewConnection(
         logManager: LogManager,
         logging: boolean = true,
-        options: MongoClientOptions = {}
+        options?: MongoClientOptions
     ): MongoDBManager {
         return new MongoDBManager(logManager, logging, options);
     }
@@ -55,7 +55,7 @@ export class MongoDBManager {
     public static getInstance(
         logManager: LogManager,
         logging: boolean = true,
-        options: MongoClientOptions = {}
+        options?: MongoClientOptions
     ): MongoDBManager {
         if (!MongoDBManager._instance) {
             MongoDBManager._instance = new MongoDBManager(logManager, logging, options);

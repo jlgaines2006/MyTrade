@@ -4,13 +4,11 @@ import {MongoDBManager} from "../../backend-shared/mongodb.manager";
 
 export class PriceServiceBase {
 
-    protected _dbManager: MongoDBManager;
     protected _socketManager:SocketManager;
     protected _logManager:LogManager;
 
-    constructor(logManager:LogManager,socketManager:SocketManager,dbManager:MongoDBManager) {
+    constructor(logManager:LogManager,socketManager:SocketManager) {
         this._logManager=logManager;
-        this._dbManager = dbManager;
         this._socketManager=socketManager;
 
     }

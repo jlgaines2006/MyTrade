@@ -1,0 +1,261 @@
+import express, { Router, Request, Response } from "express";
+import { TradeDataService } from "../services/trade.data.service";
+import { LogManager } from "../../backend-shared/log.manager";
+import { SocketManager } from "../../backend-shared/socket.manager";
+import { TradeManager } from "../../../database/trader-service/trade-manager";
+import { Trade } from "../../backend-models/trade.model";
+import { TradePage } from "../../backend-models/trade-page.model";
+
+export class TraderController {
+
+    public router: Router = express.Router();
+    private _traderDataService: TradeDataService;
+    private _logManager: LogManager;
+
+    constructor(
+        logManager: LogManager,
+        socketManager: SocketManager,
+        tradeManager: TradeManager,
+        traderDataService?: TradeDataService
+    ) {
+        this._logManager = logManager;
+        this._traderDataService =
+            traderDataService ?? new TradeDataService(logManager, socketManager, tradeManager);
+        this.initializeRoutes();
+    }
+
+    public initializeRoutes(): void {
+        // Read routes
+        this.router.get("/trades/all", (req: Request, res: Response) => this.getAllTrades(req, res));
+        this.router.get("/trades/trader/:userId", (req: Request, res: Response) => this.getTradesByUser(req, res));
+        this.router.get("/trades/:userId/:id", (req: Request, res: Response) => this.getTradeById(req, res));
+
+        // Create & Update routes
+        this.router.post("/trades/:userId", (req: Request, res: Response) => this.addTrade(req, res));
+        this.router.put("/trades/:userId/:id", (req: Request, res: Response) => this.updateTrade(req, res));
+
+        // Cancel routes
+        this.router.patch("/trades/:userId/:id/cancel", (req: Request, res: Response) => this.cancelTrade(req, res));
+        this.router.patch("/trades/trader/:userId/cancel-many", (req: Request, res: Response) => this.cancelMany(req, res));
+
+        // Delete routes
+        this.router.delete("/trades/:userId/:id", (req: Request, res: Response) => this.deleteTrade(req, res));
+        this.router.post("/trades/trader/:userId/delete-many", (req: Request, res: Response) => this.deleteMany(req, res));
+    }
+
+    /// <summary>
+    /// Reads the optional page number and page size from the request query.
+    /// Returns undefined when the parameters are invalid.
+    /// </summary>
+    private getTradePagination(req: Request): TradePage | undefined {
+        const pageNumberQuery = req.query.pageNumber;
+        const pageSizeQuery = req.query.pageSize;
+
+        if ((pageNumberQuery !== undefined && typeof pageNumberQuery !== "string") ||
+            (pageSizeQuery !== undefined && typeof pageSizeQuery !== "string")) {
+            return undefined;
+        }
+
+        const pageNumber = pageNumberQuery === undefined
+            ? TradePage.DefaultPageNumber : Number(pageNumberQuery);
+        const pageSize = pageSizeQuery === undefined
+            ? TradePage.DefaultPageSize : Number(pageSizeQuery);
+
+        if (!TradePage.IsValidPagination(pageNumber, pageSize)) {
+            return undefined;
+        }
+
+        const pagination = new TradePage(pageNumber, pageSize);
+        return pagination;
+    }
+
+    public async getAllTrades(req: Request, res: Response): Promise<void> {
+        try {
+            const pagination = this.getTradePagination(req);
+            if (!pagination) {
+                res.status(400).json({ message: "Invalid pageNumber or pageSize" });
+                return;
+            }
+
+            const trades = await this._traderDataService.getAllTrades(
+                pagination.pageNumber, pagination.pageSize
+            );
+            res.json(trades);
+        } catch (err) {
+            this._logManager.error("TraderController.getAllTrades :" + err);
+            res.status(500).json({ message: "Failed to fetch trades" });
+        }
+    }
+
+    public async getTradesByUser(req: Request, res: Response): Promise<void> {
+        try {
+            const userId = req.params.userId;
+            if (typeof userId !== "string" || !userId.trim()) {
+                res.status(400).json({ message: "userId is required" });
+                return;
+            }
+
+            const pagination = this.getTradePagination(req);
+            if (!pagination) {
+                res.status(400).json({ message: "Invalid pageNumber or pageSize" });
+                return;
+            }
+
+            const status = req.query.status ?? "";
+            const side = req.query.side ?? "";
+            if (typeof status !== "string" || typeof side !== "string") {
+                res.status(400).json({ message: "Invalid status or side" });
+                return;
+            }
+
+            const trades = await this._traderDataService.getTradesByUser(
+                userId, status, side, pagination.pageNumber, pagination.pageSize
+            );
+            res.json(trades);
+        } catch (err) {
+            this._logManager.error("TraderController.getTradesByUser :" + err);
+            res.status(500).json({ message: "Failed to fetch trades" });
+        }
+    }
+
+    public async getTradeById(req: Request, res: Response): Promise<void> {
+        try {
+            const { userId, id } = req.params;
+            if (!userId || !id) {
+                res.status(400).json({ message: "userId and id are required" });
+                return;
+            }
+
+            const trade = await this._traderDataService.getTradeById(userId, id);
+            if (!trade) {
+                res.status(404).json({ message: "Trade not found" });
+                return;
+            }
+
+            res.json(trade);
+        } catch (err) {
+            this._logManager.error("TraderController.getTradeById :" + err);
+            res.status(500).json({ message: "Failed to fetch trade" });
+        }
+    }
+
+    public async addTrade(req: Request, res: Response): Promise<void> {
+        try {
+            const userId = req.params.userId;
+            const trade = req.body as Trade;
+            if (!userId || !trade) {
+                res.status(400).json({ message: "userId and trade payload are required" });
+                return;
+            }
+
+            const created = await this._traderDataService.addTrade(userId, trade);
+            if (!created) {
+                res.status(400).json({ message: "Failed to create trade" });
+                return;
+            }
+
+            res.status(201).json(created);
+        } catch (err) {
+            this._logManager.error("TraderController.addTrade :" + err);
+            res.status(500).json({ message: "Failed to create trade" });
+        }
+    }
+
+    public async updateTrade(req: Request, res: Response): Promise<void> {
+        try {
+            const { userId, id } = req.params;
+            const trade = req.body as Trade;
+            if (!userId || !id || !trade) {
+                res.status(400).json({ message: "userId, id, and trade payload are required" });
+                return;
+            }
+
+            const updated = await this._traderDataService.updateTrade(userId, id, trade);
+            if (!updated) {
+                res.status(404).json({ message: "Trade not found or not updated" });
+                return;
+            }
+
+            res.json({ success: true });
+        } catch (err) {
+            this._logManager.error("TraderController.updateTrade :" + err);
+            res.status(500).json({ message: "Failed to update trade" });
+        }
+    }
+
+    public async cancelTrade(req: Request, res: Response): Promise<void> {
+        try {
+            const { userId, id } = req.params;
+            if (!userId || !id) {
+                res.status(400).json({ message: "userId and id are required" });
+                return;
+            }
+
+            const cancelled = await this._traderDataService.cancelTrade(userId, id);
+            if (!cancelled) {
+                res.status(404).json({ message: "Active trade not found" });
+                return;
+            }
+
+            res.json({ success: true });
+        } catch (err) {
+            this._logManager.error("TraderController.cancelTrade :" + err);
+            res.status(500).json({ message: "Failed to cancel trade" });
+        }
+    }
+
+    public async cancelMany(req: Request, res: Response): Promise<void> {
+        try {
+            const userId = req.params.userId;
+            const ids: string[] = req.body?.ids;
+            if (!userId || !Array.isArray(ids) || ids.length === 0) {
+                res.status(400).json({ message: "userId and a non-empty ids array are required" });
+                return;
+            }
+
+            const modifiedCount = await this._traderDataService.cancelMany(userId, ids);
+            res.json({ cancelledCount: modifiedCount });
+        } catch (err) {
+            this._logManager.error("TraderController.cancelMany :" + err);
+            res.status(500).json({ message: "Failed to cancel trades" });
+        }
+    }
+
+    public async deleteTrade(req: Request, res: Response): Promise<void> {
+        try {
+            const { userId, id } = req.params;
+            if (!userId || !id) {
+                res.status(400).json({ message: "userId and id are required" });
+                return;
+            }
+
+            const deleted = await this._traderDataService.deleteTrade(userId, id);
+            if (!deleted) {
+                res.status(404).json({ message: "Trade not found" });
+                return;
+            }
+
+            res.json({ success: true });
+        } catch (err) {
+            this._logManager.error("TraderController.deleteTrade :" + err);
+            res.status(500).json({ message: "Failed to delete trade" });
+        }
+    }
+
+    public async deleteMany(req: Request, res: Response): Promise<void> {
+        try {
+            const userId = req.params.userId;
+            const ids: string[] = req.body?.ids;
+            if (!userId || !Array.isArray(ids) || ids.length === 0) {
+                res.status(400).json({ message: "userId and a non-empty ids array are required" });
+                return;
+            }
+
+            const deletedCount = await this._traderDataService.deleteMany(userId, ids);
+            res.json({ deletedCount });
+        } catch (err) {
+            this._logManager.error("TraderController.deleteMany :" + err);
+            res.status(500).json({ message: "Failed to delete trades" });
+        }
+    }
+}

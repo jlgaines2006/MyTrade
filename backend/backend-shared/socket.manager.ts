@@ -2,6 +2,8 @@ import express from "express";
 
 import {LogManager} from "./log.manager";
 
+export type RoomJoinedHandler = (socket: any, room: string) => void;
+
 export class SocketManager {
 
     public _logManager!:LogManager;
@@ -30,7 +32,7 @@ export class SocketManager {
         return SocketManager._instance;
     }
 
-    public listen() {
+    public listen(onRoomJoined?: RoomJoinedHandler) {
         const logLevel = process.env.LOG_LEVEL ?? "info";
         const includeConsole =
             process.env.LOG_INCLUDE_CONSOLE?.trim().toLowerCase() === "true";
@@ -39,7 +41,7 @@ export class SocketManager {
 
         this._io.on("connection", (socket:any)=> {
             this.listenConnection(socket);
-            this.listenJoinRoom(socket);
+            this.listenJoinRoom(socket, onRoomJoined);
             this.listenLeaveRoom(socket);
         });
     }
@@ -61,10 +63,13 @@ export class SocketManager {
         this._io.to("connectedUsers").emit(JSON.stringify(command));
     }
 
-    public listenJoinRoom(socket:any) {
+    public listenJoinRoom(socket:any, onRoomJoined?: RoomJoinedHandler) {
 
         socket.on('join',(room:string)=>{
             socket.join(room);
+            if (onRoomJoined) {
+                onRoomJoined(socket, room);
+            }
         })
     }
 
@@ -89,11 +94,5 @@ export class SocketManager {
         }
         this.privatePublish(room, event, payload);
     }
-
-
-
-
-
-
 
 }

@@ -3,6 +3,7 @@
     "module": "commonjs",
     "target": "ES6",
     "sourceMap": true,
+    "rootDir": "../../",
     "outDir": "dist",
     "resolveJsonModule": true,
     "esModuleInterop": true
@@ -14,6 +15,8 @@
     "src/**/*",
     "*.ts",
     "*.json",
-    "../../backend-shared/**/*"
+    "../../backend-shared/**/*",
+    "./**/*",
+    "../backend-shared/**/*"
   ]
 }

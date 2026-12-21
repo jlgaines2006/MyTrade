@@ -7,8 +7,8 @@ import { NumberLibrary } from "../../backend-common/numeric.library";
 import { RoomConstants } from "../../backend-common/room.constants";
 
 export class PriceDataService extends PriceServiceBase {
-    constructor(logManager: LogManager, socketManager: SocketManager, dbManager: MongoDBManager) {
-        super(logManager, socketManager, dbManager);
+    constructor(logManager: LogManager, socketManager: SocketManager) {
+        super(logManager, socketManager);
     }
 
     private _aaplOpeningPrice = NumberLibrary.Randomize(200, 300);
@@ -20,6 +20,18 @@ export class PriceDataService extends PriceServiceBase {
     private _msftPrice = this._msftOpeningPrice;
     private _nvdaPrice = this._nvdaOpeningPrice;
     private _tslaPrice = this._tslaOpeningPrice;
+
+    private _aaplSavedPrice!:Price;
+    private _msftSavedPrice!:Price;
+    private _nvdaSavedPrice!:Price;
+    private _tslaSavedPrice!:Price;
+
+    public async sendSavedPrices():Promise<void> {
+        this.publishPrice(this._aaplSavedPrice);
+        this.publishPrice(this._msftSavedPrice);
+        this.publishPrice(this._nvdaSavedPrice);
+        this.publishPrice(this._tslaSavedPrice);
+    }
 
     public async startPriceUpdates(): Promise<void> {
         const interval: number = Number(process.env.PRICE_UPDATE_INTERVAL_MS) || 2000;
@@ -89,6 +101,7 @@ export class PriceDataService extends PriceServiceBase {
             percentDifference: this.calculatePercentDifference(this._aaplPrice, prevAaplPrice),
             priceType: "UPDATE"
         };
+        this._aaplSavedPrice = priceApple;
 
         const priceMsft: Price = {
             symbol: "MSFT",
@@ -99,6 +112,8 @@ export class PriceDataService extends PriceServiceBase {
             priceType: "UPDATE"
         };
 
+        this._msftSavedPrice = priceMsft;
+
         const priceNvda: Price = {
             symbol: "NVDA",
             price: this._nvdaPrice,
@@ -108,6 +123,8 @@ export class PriceDataService extends PriceServiceBase {
             priceType: "UPDATE"
         };
 
+        this._nvdaSavedPrice = priceNvda;
+
         const priceTsla: Price = {
             symbol: "TSLA",
             price: this._tslaPrice,
@@ -116,6 +133,8 @@ export class PriceDataService extends PriceServiceBase {
             percentDifference: this.calculatePercentDifference(this._tslaPrice, prevTslaPrice),
             priceType: "UPDATE"
         };
+
+        this._tslaSavedPrice = priceTsla;
 
         this.publishPrice(priceApple);
         this.publishPrice(priceMsft);
@@ -147,5 +166,15 @@ export class PriceDataService extends PriceServiceBase {
     private getNextPrice(price: number): number {
         const next = Math.max(1, Math.round(price * 100) + Math.floor(Math.random() * 41) - 20) / 100;
         return next;
+    }
+
+    public onRoomJoined(socket: any, room: string): void {
+        if (room === "prices") {
+            // emit current prices directly to the joining client
+            this.publishPrice(this._aaplSavedPrice);
+            this.publishPrice(this._msftSavedPrice);
+            this.publishPrice(this._nvdaSavedPrice);
+            this.publishPrice(this._tslaSavedPrice);
+        }
     }
 }

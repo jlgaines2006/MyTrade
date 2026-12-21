@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "mongodb": "^7.10.1",
+    "typescript": "^7.1.2"
+  }
+}

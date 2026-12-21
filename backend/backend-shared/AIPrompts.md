@@ -94,23 +94,23 @@ run().catch(console.error);
 
 ---
 
-## 2. Injecting a Controller Loader into an HttpListener
+## 2. Injecting a Controller Loader into an HttpManager
 
 ### Prompt
 
 Asked Gemini:
 
-> I am writing an HttpListener that listens for API calls using Express.
+> I am writing an HttpManager that listens for API calls using Express.
 > In Node.js and TypeScript, how do I inject a method that loads the
 > controllers?
 
 ### Outcome
 
-In TypeScript, you inject a method into a class by defining a function type signature for your controller loader and passing an implementation of that function into `HttpListener` via constructor dependency injection.
+In TypeScript, you inject a method into a class by defining a function type signature for your controller loader and passing an implementation of that function into `HttpManager` via constructor dependency injection.
 
-This keeps `HttpListener` decoupled from your specific routes while guaranteeing that middleware, such as `express.json()`, is registered before any controller routes are mounted.
+This keeps `HttpManager` decoupled from your specific routes while guaranteeing that middleware, such as `express.json()`, is registered before any controller routes are mounted.
 
-### Step 1: Define the HttpListener and Loader Type
+### Step 1: Define the HttpManager and Loader Type
 
 **File:** `src/HttpListener.ts`
 
@@ -125,7 +125,7 @@ export type ControllerLoader = (
     app: Application
 ) => void | Promise<void>;
 
-export class HttpListener {
+export class HttpManager {
     private readonly app: Application;
     private server?: Server;
 
@@ -147,7 +147,7 @@ export class HttpListener {
         await this.loadControllers(this.app);
 
         this.server = this.app.listen(port, () => {
-            console.log(`HttpListener running on port ${port}`);
+            console.log(`HttpManager running on port ${port}`);
         });
     }
 
@@ -173,7 +173,7 @@ import {
     Response
 } from "express";
 
-import { ControllerLoader } from "../HttpListener";
+import { ControllerLoader } from "../HttpManager";
 
 // Example controller factory
 function createUserRouter(): Router {
@@ -217,14 +217,14 @@ export const createControllerLoader = (
 Pass the method reference directly into `new HttpListener(...)` when bootstrapping your application.
 
 ```typescript
-import { HttpListener } from "./HttpListener";
+import { HttpManager } from "./HttpManager";
 import {
     registerControllers
 } from "./loaders/loadControllers";
 
 async function bootstrap() {
-    // Inject the method into HttpListener
-    const listener = new HttpListener(registerControllers);
+    // Inject the method into HttpManager
+    const listener = new HttpManager(registerControllers);
 
     await listener.start(3000);
 }
@@ -236,7 +236,7 @@ bootstrap().catch(console.error);
 
 - **Strict lifecycle ordering**
 
-  `HttpListener` controls when `loadControllers` runs, preventing bugs where routes execute before body parsers or authentication middleware.
+  `HttpManager` controls when `loadControllers` runs, preventing bugs where routes execute before body parsers or authentication middleware.
 
 - **Synchronous or asynchronous support**
 
@@ -247,7 +247,7 @@ bootstrap().catch(console.error);
   In unit tests, you can pass a lightweight inline stub to test server startup and middleware without loading your entire API.
 
   ```typescript
-  new HttpListener((app) => {
+  new HttpManager((app) => {
       app.get("/ping", (_req, res) => {
           res.send("pong");
       });
@@ -350,13 +350,13 @@ await users.insertMany([
 
 **File:** `src/loaders/loadControllers.ts`
 
-Wrap your route registration inside a factory that accepts `Db` and returns a `ControllerLoader` matching your `HttpListener` constructor.
+Wrap your route registration inside a factory that accepts `Db` and returns a `ControllerLoader` matching your `HttpManager` constructor.
 
 ```typescript
 import { Application } from "express";
 import { Db } from "mongodb";
 
-import { ControllerLoader } from "../HttpListener";
+import { ControllerLoader } from "../HttpManager";
 import {
     createUserRouter
 } from "../controllers/userController";
@@ -370,17 +370,17 @@ export const createControllerLoader = (
 };
 ```
 
-### Step 3: Connect Once and Inject into HttpListener
+### Step 3: Connect Once and Inject into HttpManager
 
 **File:** `src/server.ts`
 
-Open the `MongoClient` connection once at startup, pass the `Db` handle into `createControllerLoader(db)`, and inject the resulting loader into `HttpListener`.
+Open the `MongoClient` connection once at startup, pass the `Db` handle into `createControllerLoader(db)`, and inject the resulting loader into `HttpManager`.
 
 ```typescript
 import { MongoClient } from "mongodb";
 import * as dotenv from "dotenv";
 
-import { HttpListener } from "./HttpListener";
+import { HttpManager } from "./HttpManager";
 import {
     createControllerLoader
 } from "./loaders/loadControllers";
@@ -397,7 +397,7 @@ async function bootstrap() {
     const db = client.db(process.env.DB_NAME);
     const loadControllers = createControllerLoader(db);
 
-    const listener = new HttpListener(loadControllers);
+    const listener = new HttpManager(loadControllers);
 
     await listener.start(3000);
 

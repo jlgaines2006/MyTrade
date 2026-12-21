@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "types": ["node"],
+    "target": "ES6",
+    "sourceMap": true,
+    "rootDir": "../../",
+    "outDir": "dist",
+    "resolveJsonModule": true,
+    "esModuleInterop": true
+  },
+  "exclude": [
+    "node_modules"
+  ],
+  "include": [
+    "src/**/*",
+    "*.ts",
+    "*.json",
+    "../../backend-shared/**/*",
+    "./**/*",
+    "../backend-shared/**/*"
+  ]
+}
