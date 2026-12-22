@@ -1,0 +1,95 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: mytrade-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  user-service:
+    build:
+      context: .
+      dockerfile: backend/user-service/Dockerfile
+    container_name: mytrade-user-service
+    ports:
+      - "9082:8082"
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/MyTrades}
+      LOGMANAGER_LEVEL: ${LOGMANAGER_LEVEL:-info}
+      LOGMANAGER_INCLUDECONSOLE: "true"
+      ENABLECORSCHECK: "false"
+      HTTPLISTENER_PORT: "8082"
+      HTTPLISTENER_CORS_WHITELIST: "*"
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-sU2FEMTSTBpn4rEe}
+      ENCRYPTION_IV: ${ENCRYPTION_IV:-KNJX4CqRYxx4YhFy}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  price-update-service:
+    build:
+      context: .
+      dockerfile: backend/price-update-service/Dockerfile
+    container_name: mytrade-price-update-service
+    ports:
+      - "9080:8080"
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/MyTrades}
+      LOGMANAGER_LEVEL: ${LOGMANAGER_LEVEL:-info}
+      LOGMANAGER_INCLUDECONSOLE: "true"
+      ENABLECORSCHECK: "false"
+      HTTPLISTENER_PORT: "8080"
+      HTTPLISTENER_CORS_WHITELIST: "*"
+      PRICE_UPDATE_INTERVAL_MS: ${PRICE_UPDATE_INTERVAL_MS:-2000}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  trader-service:
+    build:
+      context: .
+      dockerfile: backend/trader-service/Dockerfile
+    container_name: mytrade-trader-service
+    ports:
+      - "9081:8081"
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/MyTrades}
+      LOGMANAGER_LEVEL: ${LOGMANAGER_LEVEL:-info}
+      LOGMANAGER_INCLUDECONSOLE: "true"
+      ENABLECORSCHECK: "false"
+      HTTPLISTENER_PORT: "8081"
+      HTTPLISTENER_CORS_WHITELIST: "*"
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-sU2FEMTSTBpn4rEe}
+      ENCRYPTION_IV: ${ENCRYPTION_IV:-KNJX4CqRYxx4YhFy}
+      USER_SERVICE_URL: http://user-service:8082
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_TRADER_API_URL: http://localhost:9081/v1
+        VITE_USER_API_URL: http://localhost:9082/v1
+        VITE_TRADER_SOCKET_URL: http://localhost:9081/v1
+        VITE_PRICE_SOCKET_URL: http://localhost:9080/v1
+    container_name: mytrade-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - user-service
+      - price-update-service
+      - trader-service
+
+volumes:
+  mongodb_data:

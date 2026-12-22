@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/logs
+.git
+.gitignore
+.idea
+.vscode
+**/.env
+**/.env.*
+!frontend/.env.example
+**/*.log
+backend/test
