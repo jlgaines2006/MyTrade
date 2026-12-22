@@ -18,6 +18,7 @@
     "*.json",
     "../../backend-shared/**/*",
     "./**/*",
-    "../backend-shared/**/*"
+    "../backend-shared/**/*",
+    "../backend/backend-shared/logging.library.ts"
   ]
 }

@@ -4,18 +4,10 @@ export class CryptoManager{
     _key: CryptoJS.lib.WordArray;
     _iv: CryptoJS.lib.WordArray;
 
-    private static _instance:CryptoManager
 
-    private constructor(key:string,iv:string) {
+    public constructor(key:string,iv:string) {
         this._key=CryptoJS.enc.Utf8.parse(key);
         this._iv=CryptoJS.enc.Utf8.parse(iv);
-    }
-
-    public static getInstance(key: string, iv: string): CryptoManager {
-        if (!CryptoManager._instance) {
-            CryptoManager._instance=new CryptoManager(key,iv);
-        }
-        return CryptoManager._instance;
     }
 
 

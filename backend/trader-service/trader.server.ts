@@ -11,6 +11,7 @@ import { TokenDataService } from './services/token-data.service';
 import { RoomConstants } from '../backend-common/room.constants';
 import pjson from "./package.json";
 import {errorHandler} from "../backend-shared/handlers/error.handler";
+import {TradeDataService} from "./services/trade.data.service";
 
 
 let traderLogManager = LogManager.getInstance(
@@ -22,8 +23,8 @@ traderLogManager.info("=========================================================
 traderLogManager.info("[Trader Service] Starting Trader Service version " + pjson.version);
 traderLogManager.info("==============================================================");
 
-const cryptoKey = process.env.CRYPTO_KEY;
-const cryptoIv = process.env.CRYPTO_IV;
+const cryptoKey = process.env.ENCRYPTION_KEY;
+const cryptoIv = process.env.ENCRYPTION_IV;
 
 if (!cryptoKey || Buffer.byteLength(cryptoKey, "utf8") !== 16 ||
     !cryptoIv || Buffer.byteLength(cryptoIv, "utf8") !== 16) {
@@ -38,7 +39,7 @@ let socketManager = SocketManager.getInstance(
     traderLogManager
 );
 
-let cryptoManager = CryptoManager.getInstance(
+let cryptoManager = new CryptoManager(
     cryptoKey,
     cryptoIv
 );
@@ -58,14 +59,21 @@ let userController = new UserController(
     userManager
 );
 
+let tradeDataService = new TradeDataService(traderLogManager, socketManager, tradeManager,cryptoManager);
+
 let traderController = new TraderController(
     traderLogManager,
     socketManager,
-    tradeManager
+    tradeManager,
+    tradeDataService
 );
+
 
 mongoDbManager.connect()
     .then(() => {
+
+        tradeDataService.seedData();
+
         socketManager.listen(undefined, (room, token, refreshExpiry) => {
             if (room !== RoomConstants.TRADES) {
                 return undefined;

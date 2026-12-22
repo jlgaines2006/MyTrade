@@ -1,13 +1,20 @@
 {
-  "name": "price-update-service",
+  "name": "trade-service",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "trade.server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "clean": "rm -rf dist",
+    "build": "npm run clean && node node_modules/typescript/bin/tsc && npm run copy",
+    "copy": "mkdir -p dist/backend/trader-service/node_modules dist/backend/backend-shared/node_modules dist/backend/backend-models/node_modules dist/database/node_modules && cp package.json dist/backend/trader-service/ && cp -a node_modules/* dist/backend/trader-service/node_modules/ && cp ../backend-shared/package.json dist/backend/backend-shared/ && cp -a ../backend-shared/node_modules/* dist/backend/backend-shared/node_modules/ && cp ../backend-models/package.json dist/backend/backend-models/ && cp -a ../backend-models/node_modules/* dist/backend/backend-models/node_modules/ && cp ../../database/package.json dist/database/ && cp -a ../../database/node_modules/* dist/database/node_modules/",
+    "start": "node --env-file-if-exists=.env dist/backend/trader-service/trader.server.js",
+    "clean-win": "if exist \"dist\" rmdir /s /q \"dist\"",
+    "build-win": "npm run clean-win && node node_modules/typescript/bin/tsc && npm run copy-win",
+    "copy-win": "(robocopy \".\\node_modules\" \"dist\\backend\\trader-service\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \".\\package.json\" \"dist\\backend\\trader-service\\package.json\" >nul) && (robocopy \"..\\backend-shared\\node_modules\" \"dist\\backend\\backend-shared\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\backend-shared\\package.json\" \"dist\\backend\\backend-shared\\package.json\" >nul) && (robocopy \"..\\backend-models\\node_modules\" \"dist\\backend\\backend-models\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\backend-models\\package.json\" \"dist\\backend\\backend-models\\package.json\" >nul) && (robocopy \"..\\..\\database\\node_modules\" \"dist\\database\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\..\\database\\package.json\" \"dist\\database\\package.json\" >nul)",
+    "start-win": "node --env-file-if-exists=.env dist/backend/trader-service/trader.server.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "James Larry Gaines II",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {

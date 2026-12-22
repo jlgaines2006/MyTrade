@@ -279,6 +279,11 @@ export class TradeManager {
         return result;
     }
 
+
+    public getMongoDbManager() {
+        return this._mongoDbManager
+    }
+
     /// <summary>
     /// Applies the same pagination query and matching totals to any trade filter.
     /// </summary>
@@ -318,6 +323,7 @@ export class TradeManager {
                 return result;
             });
     }
+
 
 
 }

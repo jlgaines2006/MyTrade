@@ -18,9 +18,10 @@ export class TraderController {
         logManager: LogManager,
         socketManager: SocketManager,
         tradeManager: TradeManager,
+        tradeDataService: TradeDataService
     ) {
         this._logManager = logManager;
-        this._traderDataService = new TradeDataService(logManager, socketManager, tradeManager);
+        this._traderDataService = tradeDataService;
         this._tokenDataService = TokenDataService.getInstance(
             logManager, socketManager, tradeManager
         );

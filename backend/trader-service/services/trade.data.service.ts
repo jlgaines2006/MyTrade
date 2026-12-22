@@ -6,11 +6,16 @@ import { Trade } from "../../backend-models/trade.model";
 import { TradePage } from "../../backend-models/trade-page.model";
 import {Price} from "../../backend-models/price.model";
 import {RoomConstants} from "../../backend-common/room.constants";
+import {SeederService} from "../../../database/seeder-service/seeder.service";
+import {CryptoManager} from "../../backend-shared/crypto.manager";
 
 export class TradeDataService extends BaseService {
 
-    constructor(logManager: LogManager, socketManager: SocketManager, tradeManager: TradeManager) {
+    private _cryptoManager:CryptoManager;
+
+    constructor(logManager: LogManager, socketManager: SocketManager, tradeManager: TradeManager,cryptoManager:CryptoManager) {
         super(logManager, socketManager, tradeManager);
+        this._cryptoManager=cryptoManager;
     }
 
     /// <summary>
@@ -133,6 +138,22 @@ export class TradeDataService extends BaseService {
             });
     }
 
+    public seedData() {
+
+        const cryptoKey = process.env.ENCRYPTION_KEY;
+        const cryptoIv = process.env.ENCRYPTION_IV;
+        if (!cryptoKey || Buffer.byteLength(cryptoKey, "utf8") !== 16 ||
+            !cryptoIv || Buffer.byteLength(cryptoIv, "utf8") !== 16) {
+            throw new Error("Valid CRYPTO_KEY and CRYPTO_IV values are required.");
+        }
+        let mongoDBManager = this._tradeManager.getMongoDbManager();
+        let seederService = new SeederService(this._logManager, this._cryptoManager,mongoDBManager);
+        seederService.seedDatabase()
+            .catch(() => {
+                this._logManager.error("Database seeding failed", "SeederService");
+                process.exitCode = 1;
+            });
+    }
 
     private publishTrade(trade: Trade,tradeType:string,userId:string): void {
 
