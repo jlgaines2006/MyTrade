@@ -1,5 +1,5 @@
 import { AuthResponse, LoginCredentials, UserProfile } from "../models/user";
-import { apiRequest } from "./apiClient";
+import { userApiRequest } from "./apiUserServiceClient.ts";
 
 export interface IAuthService {
   login(credentials: LoginCredentials): Promise<string>;
@@ -11,7 +11,7 @@ export interface IAuthService {
  */
 export const authService: IAuthService = {
   async login(credentials: LoginCredentials): Promise<string> {
-    const result = await apiRequest<AuthResponse>("/users/authenticate", {
+    const result = await userApiRequest<AuthResponse>("/users/authenticate", {
       method: "POST",
       body: JSON.stringify(credentials),
     });
@@ -19,6 +19,6 @@ export const authService: IAuthService = {
   },
 
   async getProfile(token: string): Promise<UserProfile> {
-    return apiRequest<UserProfile>("/users", { method: "GET" }, token);
+    return userApiRequest<UserProfile>("/users", { method: "GET" }, token);
   },
 };

@@ -28,6 +28,27 @@ Configure the MongoDB connection, crypto key, IV and HTTP port for the intended
 development database before starting. The entry point runs the development
 seeder during startup.
 
+## User Service token validation
+
+User Service owns authentication tokens and their rolling 30-minute expiry.
+Trader Service requires the following setting in its local `.env`:
+
+~~~dotenv
+USER_SERVICE_URL=http://localhost:8082
+~~~
+
+Trader Service validates tokens through `POST /v1/users/validate` on User
+Service with a JSON body containing `token`. The response includes `valid`,
+`userId` and `expiresAt` (milliseconds since the Unix epoch). An unknown,
+revoked or already removed token has no available expiry and returns
+`expiresAt: null`.
+
+Trade HTTP requests and authenticated Socket.IO joins renew the inactivity
+timeout. Socket.IO trade publications validate the subscriber's token with
+`refreshExpiry=false` to avoid renewing it from server-generated activity.
+An unavailable User Service causes HTTP authorization to return 503 and
+Socket.IO authorization to deny access.
+
 ## Build and start Price Update Service
 
 From `backend/price-update-service`, after installing the Price Update Service,

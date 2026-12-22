@@ -4,6 +4,7 @@ import { LogManager } from "../../backend-shared/log.manager";
 import { SocketManager } from "../../backend-shared/socket.manager";
 import { TradeManager } from "../../../database/trader-service/trade-manager";
 import { UserManager } from "../../../database/trader-service/user-manager";
+import { TokenValidationResult } from "../../backend-models/token-validation.model";
 
 /// <summary>
 /// Exposes account creation, authentication and authenticated user operations.
@@ -48,6 +49,35 @@ export class UserController {
 
         this.router.post("/v1/users/authenticate",
             (req: Request, res: Response) => this.AuthenticateUser(req, res));
+
+        this.router.post("/v1/users/validate",
+            (req: Request, res: Response) => this.Validate(req, res));
+    }
+
+    /// <summary>
+    /// Reports token validity, the authenticated user and the expiry.
+    /// The refreshExpiry query parameter controls renewal of the inactivity timer.
+    /// </summary>
+    public Validate(req: Request, res: Response): void {
+        try {
+            const token = req.body?.token;
+            const refreshExpiryQuery = req.query.refreshExpiry;
+
+            if (typeof token !== "string" || !token.trim() ||
+                (refreshExpiryQuery !== undefined && refreshExpiryQuery !== "true" &&
+                    refreshExpiryQuery !== "false")) {
+                res.status(400).json(new TokenValidationResult());
+                return;
+            }
+
+            const refreshExpiry = refreshExpiryQuery !== "false";
+            const result = this._userDataService.ValidateToken(token, refreshExpiry);
+
+            res.json(result);
+        } catch (err) {
+            this._logManager.error("UserController.Validate failed");
+            res.status(500).json(new TokenValidationResult());
+        }
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 const TRADER_API_BASE = (
-  import.meta.env.VITE_TRADER_API_URL || "http://localhost:8081"
+  import.meta.env.VITE_TRADER_API_URL || "http://localhost:8081/v1"
 ).replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -15,7 +15,7 @@ export class ApiError extends Error {
  * Shared HTTP helper for trader-service requests.
  * Keeps fetch boilerplate, JSON parsing, and Bearer headers in one place.
  */
-export async function apiRequest<T>(
+export async function traderApiRequest<T>(
   path: string,
   options: RequestInit = {},
   token?: string

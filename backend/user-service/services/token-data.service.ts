@@ -2,6 +2,7 @@ import {LogManager} from "../../backend-shared/log.manager";
 import {SocketManager} from "../../backend-shared/socket.manager";
 import {TradeManager} from "../../../database/trader-service/trade-manager";
 import {BaseService} from "./base.service";
+import {TokenValidationResult} from "../../backend-models/token-validation.model";
 
 /// <summary>
 /// Stores authenticated users' tokens and expires them after inactivity.
@@ -69,15 +70,29 @@ export class TokenDataService extends BaseService {
     /// Returns undefined for an unknown or expired token.
     /// </summary>
     public getUserIdByToken(token: string, refreshExpiry: boolean = true): string | undefined {
+        const validation = this.validateToken(token, refreshExpiry);
+        const userId = validation.userId ?? undefined;
+
+        return userId;
+    }
+
+    /// <summary>
+    /// Validates a token and returns the user ID and expiry when available.
+    /// Renews the inactivity timeout when the caller requests it.
+    /// </summary>
+    public validateToken(token: string, refreshExpiry: boolean = true): TokenValidationResult {
+        const result = new TokenValidationResult();
         const tokenData = this._tokens.get(token);
 
         if (!tokenData) {
-            return undefined;
+            return result;
         }
+
+        result.expiresAt = tokenData.expiresAt;
 
         if (tokenData.expiresAt <= Date.now()) {
             this.removeToken(token);
-            return undefined;
+            return result;
         }
 
         if (refreshExpiry) {
@@ -85,7 +100,11 @@ export class TokenDataService extends BaseService {
             tokenData.timer.refresh();
         }
 
-        return tokenData.userId;
+        result.valid = true;
+        result.userId = tokenData.userId;
+        result.expiresAt = tokenData.expiresAt;
+
+        return result;
     }
 
     /// <summary>

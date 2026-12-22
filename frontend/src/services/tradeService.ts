@@ -1,5 +1,5 @@
 import { Trade, TradeFilter, TradeInput, TradePage } from "../models/trade";
-import { apiRequest } from "./apiClient";
+import { traderApiRequest } from "./apiTradeServiceClient.ts";
 
 export interface ITradeService {
   getTrades(token: string, filter: TradeFilter): Promise<TradePage>;
@@ -24,7 +24,7 @@ export const tradeService: ITradeService = {
     if (filter.status) params.set("status", filter.status);
     if (filter.side) params.set("side", filter.side);
 
-    return apiRequest<TradePage>(
+    return traderApiRequest<TradePage>(
       `/trades/all?${params.toString()}`,
       { method: "GET" },
       token
@@ -32,7 +32,7 @@ export const tradeService: ITradeService = {
   },
 
   async getMyTradesCount(token: string): Promise<number> {
-    const page = await apiRequest<TradePage>(
+    const page = await traderApiRequest<TradePage>(
       "/trades/trader?pageNumber=1&pageSize=1",
       { method: "GET" },
       token
@@ -41,7 +41,7 @@ export const tradeService: ITradeService = {
   },
 
   async createTrade(token: string, input: TradeInput): Promise<Trade> {
-    return apiRequest<Trade>(
+    return traderApiRequest<Trade>(
       "/trades",
       {
         method: "POST",
@@ -52,7 +52,7 @@ export const tradeService: ITradeService = {
   },
 
   async amendTrade(token: string, id: string, input: TradeInput): Promise<void> {
-    await apiRequest<{ success: boolean }>(
+    await traderApiRequest<{ success: boolean }>(
       `/trades/${encodeURIComponent(id)}`,
       {
         method: "PUT",
@@ -63,7 +63,7 @@ export const tradeService: ITradeService = {
   },
 
   async cancelTrade(token: string, id: string): Promise<void> {
-    await apiRequest<{ success: boolean }>(
+    await traderApiRequest<{ success: boolean }>(
       `/trades/${encodeURIComponent(id)}/cancel`,
       { method: "PATCH" },
       token
@@ -71,7 +71,7 @@ export const tradeService: ITradeService = {
   },
 
   async cancelManyTrades(token: string, ids: string[]): Promise<number> {
-    const result = await apiRequest<{ cancelledCount: number }>(
+    const result = await traderApiRequest<{ cancelledCount: number }>(
       "/trades/trader/cancel-many",
       {
         method: "PATCH",

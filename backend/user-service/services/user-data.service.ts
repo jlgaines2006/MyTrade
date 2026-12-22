@@ -5,6 +5,7 @@ import {TradeManager} from "../../../database/trader-service/trade-manager";
 import {UserManager} from "../../../database/trader-service/user-manager";
 import {UserProfile} from "../../backend-models/user.model";
 import {TokenDataService} from "./token-data.service";
+import {TokenValidationResult} from "../../backend-models/token-validation.model";
 
 /// <summary>
 /// Provides account and authentication operations through the UserManager.
@@ -115,6 +116,15 @@ export class UserDataService extends BaseService{
         const userId = this._tokenDataService.getUserIdByToken(token);
 
         return userId;
+    }
+
+    /// <summary>
+    /// Returns the validity, user ID and expiry of a token for requesting services.
+    /// </summary>
+    public ValidateToken(token: string, refreshExpiry: boolean = true): TokenValidationResult {
+        const result = this._tokenDataService.validateToken(token, refreshExpiry);
+
+        return result;
     }
 
 }

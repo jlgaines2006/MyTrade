@@ -7,7 +7,7 @@ import { TradeTable } from "../components/TradeTable";
 import { Price } from "../models/price";
 import { getTradeId, Trade, TradeFilter, TradeInput } from "../models/trade";
 import { UserProfile } from "../models/user";
-import { ApiError } from "../services/apiClient";
+import { ApiError } from "../services/apiTradeServiceClient.ts";
 import {
   connectPriceSocket,
   connectTradeSocket,

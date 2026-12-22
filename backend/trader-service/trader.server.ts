@@ -4,10 +4,7 @@ import { HttpManager } from '../backend-shared/http.manager';
 import { CryptoManager } from '../backend-shared/crypto.manager';
 import { MongoDBManager } from '../../database/database-shared/mongodb.manager';
 import { TradeManager } from '../../database/trader-service/trade-manager';
-import { UserManager } from '../../database/trader-service/user-manager';
-import { UserController } from './controllers/user.controller';
 import { TraderController } from './controllers/trader.controller';
-import { TokenDataService } from './services/token-data.service';
 import { RoomConstants } from '../backend-common/room.constants';
 import pjson from "./package.json";
 import {errorHandler} from "../backend-shared/handlers/error.handler";
@@ -47,17 +44,7 @@ let cryptoManager = new CryptoManager(
 let mongoDbManager = MongoDBManager.getInstance(traderLogManager, true);
 
 let tradeManager = new TradeManager(traderLogManager);
-let userManager = new UserManager(traderLogManager, cryptoManager);
-let tokenDataService = TokenDataService.getInstance(
-    traderLogManager, socketManager, tradeManager
-);
 
-let userController = new UserController(
-    traderLogManager,
-    socketManager,
-    tradeManager,
-    userManager
-);
 
 let tradeDataService = new TradeDataService(traderLogManager, socketManager, tradeManager,cryptoManager);
 
@@ -74,13 +61,13 @@ mongoDbManager.connect()
 
         tradeDataService.seedData();
 
-        socketManager.listen(undefined, (room, token, refreshExpiry) => {
+        socketManager.listen(undefined, async (room, token, refreshExpiry) => {
             if (room !== RoomConstants.TRADES) {
                 return undefined;
             }
 
-            const userId = tokenDataService.getUserIdByToken(token, refreshExpiry);
-            if (!userId) {
+            const result = await tradeDataService.validateToken(token, refreshExpiry);
+            if (!result.valid || !result.userId) {
                 return undefined;
             }
 
@@ -88,7 +75,6 @@ mongoDbManager.connect()
         });
 
         httpManager.listen("TraderService", (app) => {
-            app.use(userController.router);
             app.use(traderController.router);
             app.use(errorHandler);
         });

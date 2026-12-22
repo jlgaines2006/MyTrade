@@ -1,0 +1,35 @@
+{
+  "name": "user-service",
+  "version": "1.0.0",
+  "description": "",
+  "main": "user.server.js",
+  "scripts": {
+    "clean-user-service": "rm -rf dist",
+    "build-user-service": "npm run clean-user-service && node node_modules/typescript/bin/tsc && npm run copy-user-service",
+    "copy-user-service": "mkdir -p dist/backend/user-service/node_modules dist/backend/backend-shared/node_modules dist/backend/backend-models/node_modules dist/database/node_modules && cp package.json dist/backend/user-service/ && cp -a node_modules/* dist/backend/user-service/node_modules/ && cp ../backend-shared/package.json dist/backend/backend-shared/ && cp -a ../backend-shared/node_modules/* dist/backend/backend-shared/node_modules/ && cp ../backend-models/package.json dist/backend/backend-models/ && cp -a ../backend-models/node_modules/* dist/backend/backend-models/node_modules/ && cp ../../database/package.json dist/database/ && cp -a ../../database/node_modules/* dist/database/node_modules/",
+    "start-user-service": "node --env-file-if-exists=.env dist/backend/user-service/user.server.js",
+    "clean-win-user-service": "if exist \"dist\" rmdir /s /q \"dist\"",
+    "build-win-user-service": "npm run clean-win-user-service && node node_modules/typescript/bin/tsc && npm run copy-win-user-service",
+    "copy-win-user-service": "(robocopy \".\\node_modules\" \"dist\\backend\\user-service\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \".\\package.json\" \"dist\\backend\\user-service\\package.json\" >nul) && (robocopy \"..\\backend-shared\\node_modules\" \"dist\\backend\\backend-shared\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\backend-shared\\package.json\" \"dist\\backend\\backend-shared\\package.json\" >nul) && (robocopy \"..\\backend-models\\node_modules\" \"dist\\backend\\backend-models\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\backend-models\\package.json\" \"dist\\backend\\backend-models\\package.json\" >nul) && (robocopy \"..\\..\\database\\node_modules\" \"dist\\database\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\..\\database\\package.json\" \"dist\\database\\package.json\" >nul)",
+    "start-win-user-service": "node --env-file-if-exists=.env dist/backend/user-service/user.server.js"
+  },
+  "keywords": [],
+  "author": "James Larry Gaines II",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/socket.io": "^3.0.1",
+    "express": "^5.3.0",
+    "moment": "^2.31.0",
+    "mongodb": "^7.10.1",
+    "rootpath": "^0.1.2",
+    "socket.io": "^4.8.4",
+    "winston": "^3.19.0",
+    "winston-daily-rotate-file": "^5.0.0"
+  }
+}

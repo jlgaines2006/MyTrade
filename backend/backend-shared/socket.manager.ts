@@ -7,7 +7,7 @@ export type RoomAuthorizationHandler = (
     room: string,
     token: string,
     refreshExpiry: boolean
-) => string | undefined;
+) => string | undefined | Promise<string | undefined>;
 
 export class SocketManager {
 
@@ -90,7 +90,7 @@ export class SocketManager {
 
     public listenJoinRoom(socket:any, onRoomJoined?: RoomJoinedHandler) {
 
-        socket.on('join',(room:string, token?:string)=>{
+        socket.on('join',async (room:string, token?:string)=>{
             if (typeof room !== "string" || !room.trim()) {
                 socket.emit("error", { message: "Room is required" });
                 return;
@@ -99,12 +99,20 @@ export class SocketManager {
             let joinRoom = room;
 
             if (this._roomAuthorizationHandler) {
+                const joinRevision = (socket.data.roomJoinRevision ?? 0) + 1;
+                socket.data.roomJoinRevision = joinRevision;
+
                 if (typeof token !== "string" || !token) {
                     socket.emit("error", { message: "Authorization required" });
                     return;
                 }
 
-                const authorizedRoom = this._roomAuthorizationHandler(room, token, true);
+                const authorizedRoom = await this.authorizeRoom(room, token, true);
+
+                if (!socket.connected || socket.data.roomJoinRevision !== joinRevision) {
+                    return;
+                }
+
                 if (!authorizedRoom) {
                     socket.emit("error", { message: "Room authorization failed" });
                     return;
@@ -127,6 +135,8 @@ export class SocketManager {
     public listenLeaveRoom(socket:any) {
         socket.on('leave',(room:string)=>{
             if (this._roomAuthorizationHandler) {
+                socket.data.roomJoinRevision = (socket.data.roomJoinRevision ?? 0) + 1;
+
                 if (socket.data.requestedRoom === room) {
                     this.leaveAuthorizedRoom(socket);
                 }
@@ -135,6 +145,23 @@ export class SocketManager {
 
             socket.leave(room);
         })
+    }
+
+    /// <summary>
+    /// Awaits the room authorization result and denies access if the validator fails.
+    /// </summary>
+    private async authorizeRoom(room: string, token: string, refreshExpiry: boolean): Promise<string | undefined> {
+        let authorizedRoom: string | undefined;
+
+        try {
+            if (this._roomAuthorizationHandler) {
+                authorizedRoom = await this._roomAuthorizationHandler(room, token, refreshExpiry);
+            }
+        } catch (err) {
+            this._logManager.error("Room authorization unavailable", "SocketManager.authorizeRoom");
+        }
+
+        return authorizedRoom;
     }
 
     /// <summary>
@@ -150,41 +177,59 @@ export class SocketManager {
         delete socket.data.roomToken;
     }
 
-    private privatePublish<T>(room: string, event: string, payload: T): void {
-        if (!this._roomAuthorizationHandler) {
-            this._io.to(room).emit(event, payload);
-            return;
-        }
-
+    private async privatePublish<T>(room: string, event: string, payload: T): Promise<void> {
         const members = this._io.sockets.adapter.rooms.get(room);
         if (!members) {
             return;
         }
 
+        const publications: Promise<void>[] = [];
         for (const socketId of members) {
             const socket = this._io.sockets.sockets.get(socketId);
-            if (!socket) {
-                continue;
+            if (socket) {
+                publications.push(this.publishToAuthorizedSocket(socket, room, event, payload));
             }
-
-            const requestedRoom = socket.data.requestedRoom;
-            const roomToken = socket.data.roomToken;
-
-            if (socket.data.authorizedRoom !== room) {
-                socket.leave(room);
-                continue;
-            }
-
-            if (this._roomAuthorizationHandler(requestedRoom, roomToken, false) !== room) {
-                this.leaveAuthorizedRoom(socket);
-                continue;
-            }
-
-            socket.emit(event, payload);
         }
+
+        await Promise.all(publications);
     }
 
-    public publish<T>(room: string, event: string, payload: T): void {
+    /// <summary>
+    /// Validates a socket's token remotely without refreshing its expiry before delivering an event.
+    /// Skips delivery when its membership changes during validation.
+    /// </summary>
+    private async publishToAuthorizedSocket<T>(socket:any, room: string, event: string, payload: T): Promise<void> {
+        const requestedRoom = socket.data.requestedRoom;
+        const roomToken = socket.data.roomToken;
+        const joinRevision = socket.data.roomJoinRevision;
+
+        if (socket.data.authorizedRoom !== room) {
+            socket.leave(room);
+            return;
+        }
+
+        if (typeof requestedRoom !== "string" || typeof roomToken !== "string") {
+            this.leaveAuthorizedRoom(socket);
+            return;
+        }
+
+        const authorizedRoom = await this.authorizeRoom(requestedRoom, roomToken, false);
+
+        if (!socket.connected || socket.data.roomJoinRevision !== joinRevision ||
+            socket.data.roomToken !== roomToken || socket.data.requestedRoom !== requestedRoom ||
+            socket.data.authorizedRoom !== room) {
+            return;
+        }
+
+        if (authorizedRoom !== room) {
+            this.leaveAuthorizedRoom(socket);
+            return;
+        }
+
+        socket.emit(event, payload);
+    }
+
+    public publish<T>(room: string, event: string, payload: T): Promise<void> | void {
         if (!SocketManager._instance) {
             this._logManager.error("SocketManager has not been initialized.","SocketManager");
 
@@ -193,7 +238,13 @@ export class SocketManager {
             );
 
         }
-        this.privatePublish(room, event, payload);
+        if (!this._roomAuthorizationHandler) {
+            this._io.to(room).emit(event, payload);
+            return;
+        }
+
+        const result = this.privatePublish(room, event, payload);
+        return result;
     }
 
 }

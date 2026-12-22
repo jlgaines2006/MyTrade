@@ -5,14 +5,12 @@ import { SocketManager } from "../../backend-shared/socket.manager";
 import { TradeManager } from "../../../database/trader-service/trade-manager";
 import { Trade } from "../../backend-models/trade.model";
 import { TradePage } from "../../backend-models/trade-page.model";
-import { TokenDataService } from "../services/token-data.service";
 
 export class TraderController {
 
     public router: Router = express.Router();
     private _traderDataService: TradeDataService;
     private _logManager: LogManager;
-    private _tokenDataService: TokenDataService;
 
     constructor(
         logManager: LogManager,
@@ -22,9 +20,6 @@ export class TraderController {
     ) {
         this._logManager = logManager;
         this._traderDataService = tradeDataService;
-        this._tokenDataService = TokenDataService.getInstance(
-            logManager, socketManager, tradeManager
-        );
         this.initializeRoutes();
     }
 
@@ -49,10 +44,10 @@ export class TraderController {
     /// Resolves the user ID exclusively from the bearer token or sends an HTTP
     /// authorization error when the token is missing, invalid or expired.
     /// </summary>
-    private authorizeTradeRequest(
+    private async authorizeTradeRequest(
         req: Request,
         res: Response
-    ): string | undefined {
+    ): Promise<string | undefined> {
         const authorization = req.headers.authorization;
 
         if (!authorization || !authorization.startsWith("Bearer ")) {
@@ -61,14 +56,25 @@ export class TraderController {
         }
 
         const token = authorization.substring("Bearer ".length);
-        const userId = this._tokenDataService.getUserIdByToken(token);
 
-        if (!userId) {
+        if (!token.trim()) {
             res.status(401).json({ message: "Invalid or expired token" });
             return undefined;
         }
 
-        return userId;
+        try {
+            const result = await this._traderDataService.validateToken(token);
+
+            if (!result.valid || !result.userId) {
+                res.status(401).json({ message: "Invalid or expired token" });
+                return undefined;
+            }
+
+            return result.userId;
+        } catch (err) {
+            res.status(503).json({ message: "User Service unavailable" });
+            return undefined;
+        }
     }
 
     private getTradePagination(req: Request): TradePage | undefined {
@@ -95,7 +101,7 @@ export class TraderController {
 
     public async getAllTrades(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }
@@ -126,7 +132,7 @@ export class TraderController {
 
     public async getTradesByUser(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }
@@ -156,7 +162,7 @@ export class TraderController {
 
     public async getTradeById(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }
@@ -190,7 +196,7 @@ export class TraderController {
 
     public async addTrade(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }
@@ -216,7 +222,7 @@ export class TraderController {
 
     public async updateTrade(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }
@@ -243,7 +249,7 @@ export class TraderController {
 
     public async cancelTrade(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }
@@ -269,7 +275,7 @@ export class TraderController {
 
     public async cancelMany(req: Request, res: Response): Promise<void> {
         try {
-            const authorizedUserId = this.authorizeTradeRequest(req, res);
+            const authorizedUserId = await this.authorizeTradeRequest(req, res);
             if (!authorizedUserId) {
                 return;
             }

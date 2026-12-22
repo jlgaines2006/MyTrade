@@ -4,6 +4,7 @@ import { SocketManager } from "../../backend-shared/socket.manager";
 import { TradeManager } from "../../../database/trader-service/trade-manager";
 import { Trade } from "../../backend-models/trade.model";
 import { TradePage } from "../../backend-models/trade-page.model";
+import { TokenValidationResult } from "../../backend-models/token-validation.model";
 import {Price} from "../../backend-models/price.model";
 import {RoomConstants} from "../../backend-common/room.constants";
 import {SeederService} from "../../../database/seeder-service/seeder.service";
@@ -12,10 +13,71 @@ import {CryptoManager} from "../../backend-shared/crypto.manager";
 export class TradeDataService extends BaseService {
 
     private _cryptoManager:CryptoManager;
+    private _userServiceUrl: string;
+    private static readonly _userServiceTimeoutMs = 5000;
 
     constructor(logManager: LogManager, socketManager: SocketManager, tradeManager: TradeManager,cryptoManager:CryptoManager) {
         super(logManager, socketManager, tradeManager);
         this._cryptoManager=cryptoManager;
+
+        const userServiceUrl = process.env.USER_SERVICE_URL;
+
+        if (!userServiceUrl || !userServiceUrl.trim()) {
+            throw new Error("USER_SERVICE_URL is required.");
+        }
+
+        this._userServiceUrl = userServiceUrl.trim().replace(/\/+$/, "");
+    }
+
+    /// <summary>
+    /// Requests token validation and expiry from User Service.
+    /// Throws when User Service is unavailable or returns an invalid response.
+    /// </summary>
+    public validateToken(
+        token: string,
+        refreshExpiry: boolean = true
+    ): Promise<TokenValidationResult> {
+        return fetch(
+            this._userServiceUrl + "/v1/users/validate?refreshExpiry=" + refreshExpiry,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ token: token }),
+                signal: AbortSignal.timeout(TradeDataService._userServiceTimeoutMs)
+            }
+        )
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("Token validation failed.");
+                }
+
+                const result = response.json() as Promise<TokenValidationResult>;
+                return result;
+            })
+            .then((result: TokenValidationResult) => {
+                if (!result || typeof result.valid !== "boolean" ||
+                    (result.expiresAt !== null &&
+                        (typeof result.expiresAt !== "number" || !Number.isFinite(result.expiresAt))) ||
+                    (result.valid &&
+                        (typeof result.userId !== "string" || !result.userId.trim() ||
+                            result.expiresAt === null))) {
+                    throw new Error("Invalid token validation response.");
+                }
+
+                if (result.valid && result.expiresAt !== null && result.expiresAt <= Date.now()) {
+                    const expired = new TokenValidationResult();
+                    expired.expiresAt = result.expiresAt;
+                    return expired;
+                }
+
+                return result;
+            })
+            .catch(() => {
+                this._logManager.error("User Service validation unavailable", "TradeDataService.ValidateToken");
+                throw new Error("User Service unavailable");
+            });
     }
 
     /// <summary>
@@ -79,9 +141,9 @@ export class TradeDataService extends BaseService {
 
     public addTrade(user: string, trade: Trade): Promise<Trade | undefined> {
         return this._tradeManager.addTrade(user, trade)
-            .then((createdTrade: Trade | undefined) => {
+            .then(async (createdTrade: Trade | undefined) => {
                 if (createdTrade) {
-                    this.publishTrade(createdTrade, "CREATE", user);
+                    await this.publishTrade(createdTrade, "CREATE", user);
                 }
                 return createdTrade;
             })
@@ -93,9 +155,9 @@ export class TradeDataService extends BaseService {
 
     public updateTrade(user: string, id: string, trade: Trade): Promise<boolean> {
         return this._tradeManager.updateTrade(user, id, trade)
-            .then((updatedTrade: Trade | undefined) => {
+            .then(async (updatedTrade: Trade | undefined) => {
                 if (updatedTrade) {
-                    this.publishTrade(updatedTrade, "UPDATE", user);
+                    await this.publishTrade(updatedTrade, "UPDATE", user);
                     return true;
                 }
 
@@ -109,9 +171,9 @@ export class TradeDataService extends BaseService {
 
     public cancelTrade(user: string, id: string): Promise<boolean> {
         return this._tradeManager.cancelTrade(user, id)
-            .then((cancelledTrade: Trade | undefined) => {
+            .then(async (cancelledTrade: Trade | undefined) => {
                 if (cancelledTrade) {
-                    this.publishTrade(cancelledTrade, "CANCEL", user);
+                    await this.publishTrade(cancelledTrade, "CANCEL", user);
                     return true;
                 }
 
@@ -125,9 +187,9 @@ export class TradeDataService extends BaseService {
 
     public cancelMany(user: string, ids: string[]): Promise<number> {
         return this._tradeManager.cancelMany(user, ids)
-            .then((cancelledTrades: Trade[]) => {
+            .then(async (cancelledTrades: Trade[]) => {
                 for (let trade of cancelledTrades) {
-                    this.publishTrade(trade, "CANCEL", user);
+                    await this.publishTrade(trade, "CANCEL", user);
                 }
 
                 return cancelledTrades.length;
@@ -155,12 +217,12 @@ export class TradeDataService extends BaseService {
             });
     }
 
-    private publishTrade(trade: Trade,tradeType:string,userId:string): void {
+    private async publishTrade(trade: Trade,tradeType:string,userId:string): Promise<void> {
 
         try {
             const room = RoomConstants.TRADES;
             const publishedTrade: Trade = { ...trade, trader: userId.trim().toLowerCase() };
-            this._socketManager.publish<Trade>(room, tradeType,publishedTrade);
+            await this._socketManager.publish<Trade>(room, tradeType,publishedTrade);
 
             this._logManager.info(
                 "Published Trade: room=" + room +
