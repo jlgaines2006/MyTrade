@@ -7,7 +7,7 @@ interface TradeSummaryProps {
 }
 
 /**
- * Shows quick KPI counts and active notional value for the current blotter view.
+ * Shows quick KPI counts and active total value for the current blotter view.
  */
 export function TradeSummary({
   trades,
@@ -16,7 +16,7 @@ export function TradeSummary({
 }: TradeSummaryProps) {
   const activeCount = trades.filter((t) => t.status === "ACTIVE").length;
   const cancelledCount = trades.filter((t) => t.status === "CANCELLED").length;
-  const activeNotional = trades
+  const activeTotal = trades
     .filter((t) => t.status === "ACTIVE")
     .reduce((sum, t) => sum + t.quantity * t.price, 0);
 
@@ -43,10 +43,10 @@ export function TradeSummary({
       </div>
 
       <div className="card kpi-card">
-        <div className="muted">Active Notional (Page)</div>
+        <div className="muted">Active Total (Page)</div>
         <div className="kpi-value mono">
           $
-          {activeNotional.toLocaleString("en-US", {
+          {activeTotal.toLocaleString("en-US", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           })}

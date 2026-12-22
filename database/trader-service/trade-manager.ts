@@ -248,6 +248,24 @@ export class TradeManager {
         return result;
     }
 
+    private static readonly _sortableFields: ReadonlySet<string> = new Set([
+        "symbol",
+        "trader",
+        "side",
+        "quantity",
+        "price",
+        "notional",
+        "total",
+        "book",
+        "counterParty",
+        "status",
+        "updatedAt"
+    ]);
+
+    public static IsValidSortField(sortBy: string): boolean {
+        return TradeManager._sortableFields.has(sortBy);
+    }
+
     /// <summary>
     /// Retrieves a page of matching trades and the total number of matching pages.
     /// The page number starts at one.
@@ -257,7 +275,9 @@ export class TradeManager {
         status: string = "",
         side: string = "",
         pageNumber: number = TradePage.DefaultPageNumber,
-        pageSize: number = TradePage.DefaultPageSize
+        pageSize: number = TradePage.DefaultPageSize,
+        sortBy: string = "updatedAt",
+        sortDir: "asc" | "desc" = "desc"
     ): Promise<TradePage> {
         if (!TradePage.IsValidPagination(pageNumber, pageSize)) {
             return Promise.reject(new RangeError("Invalid trade pagination parameters."));
@@ -275,7 +295,7 @@ export class TradeManager {
             filter.side = side.trim() as Trade["side"];
         }
 
-        const result = this.getTradePage(filter, pageNumber, pageSize);
+        const result = this.getTradePage(filter, pageNumber, pageSize, sortBy, sortDir);
         return result;
     }
 
@@ -285,14 +305,18 @@ export class TradeManager {
     }
 
     /// <summary>
-    /// Applies the same pagination query and matching totals to any trade filter.
+    /// Applies the same pagination query, server-side sorting, and matching totals to any trade filter.
     /// </summary>
     private getTradePage(
         filter: Filter<Trade>,
         pageNumber: number,
-        pageSize: number
+        pageSize: number,
+        sortBy: string = "updatedAt",
+        sortDir: "asc" | "desc" = "desc"
     ): Promise<TradePage> {
         const skip = (pageNumber - 1) * pageSize;
+        const cleanSortBy = TradeManager._sortableFields.has(sortBy) ? sortBy : "updatedAt";
+        const direction: 1 | -1 = sortDir === "asc" ? 1 : -1;
 
         return this._mongoDbManager
             .connect()
@@ -300,13 +324,25 @@ export class TradeManager {
                 const db = this._mongoDbManager.getDb("MyTrades");
                 const collection = db.collection<Trade>("trades");
 
+                const fetchTrades: Promise<Trade[]> =
+                    cleanSortBy === "notional" || cleanSortBy === "total"
+                        ? collection.aggregate<Trade>([
+                            { $match: filter },
+                            { $addFields: { __computedNotional: { $multiply: ["$quantity", "$price"] } } },
+                            { $sort: { __computedNotional: direction, _id: direction } },
+                            { $skip: skip },
+                            { $limit: pageSize },
+                            { $project: { __computedNotional: 0 } }
+                        ]).toArray()
+                        : collection.find(filter)
+                            .sort({ [cleanSortBy]: direction, _id: direction })
+                            .skip(skip)
+                            .limit(pageSize)
+                            .toArray();
+
                 return Promise.all([
                     collection.countDocuments(filter),
-                    collection.find(filter)
-                        .sort({ updatedAt: -1, _id: -1 })
-                        .skip(skip)
-                        .limit(pageSize)
-                        .toArray()
+                    fetchTrades
                 ]);
             })
             .then(([totalItems, trades]) => {

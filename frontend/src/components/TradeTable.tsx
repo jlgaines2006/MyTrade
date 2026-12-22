@@ -1,25 +1,35 @@
-import { useMemo, useState } from "react";
 import {
   getTradeId,
+  SortDirection,
   Trade,
   TradeFilter,
   TradeSide,
+  TradeSortKey,
   TradeStatus,
 } from "../models/trade";
 
-type SortKey =
-  | "symbol"
-  | "trader"
-  | "side"
-  | "quantity"
-  | "price"
-  | "notional"
-  | "book"
-  | "counterParty"
-  | "status"
-  | "updatedAt";
+interface SortColumnDef {
+  key: TradeSortKey;
+  label: string;
+  align?: "left" | "right";
+  initialDir: SortDirection;
+}
 
-type SortDirection = "asc" | "desc";
+const SORTABLE_COLUMNS: SortColumnDef[] = [
+  { key: "symbol", label: "Symbol", initialDir: "asc" },
+  { key: "trader", label: "Trader", initialDir: "asc" },
+  { key: "side", label: "Side", initialDir: "asc" },
+  { key: "quantity", label: "Qty", align: "right", initialDir: "desc" },
+  { key: "price", label: "Price", align: "right", initialDir: "desc" },
+  { key: "total", label: "Total", align: "right", initialDir: "desc" },
+  { key: "book", label: "Book", initialDir: "asc" },
+  { key: "counterParty", label: "Counterparty", initialDir: "asc" },
+  { key: "status", label: "Status", initialDir: "asc" },
+  { key: "updatedAt", label: "Updated", initialDir: "desc" },
+];
+
+const DEFAULT_SORT_KEY: TradeSortKey = "updatedAt";
+const DEFAULT_SORT_DIR: SortDirection = "desc";
 
 interface TradeTableProps {
   trades: Trade[];
@@ -40,25 +50,14 @@ interface TradeTableProps {
   onCancelSelectedClick: () => void;
 }
 
-function formatTime(iso?: string): string {
+function formatDateTime(iso?: string): string {
   if (!iso) return "--";
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleTimeString();
-}
-
-function getSortValue(trade: Trade, key: SortKey): string | number {
-  switch (key) {
-    case "notional":
-      return trade.quantity * trade.price;
-    case "updatedAt":
-      return trade.updatedAt || trade.tradeTimestamp || "";
-    default:
-      return trade[key] ?? "";
-  }
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
 /**
- * Renders the trade blotter toolbar, sortable table, row actions, and pagination.
+ * Renders the trade blotter toolbar, server-sortable table, row actions, and pagination.
  */
 export function TradeTable({
   trades,
@@ -78,29 +77,15 @@ export function TradeTable({
   onCancelClick,
   onCancelSelectedClick,
 }: TradeTableProps) {
-  const [sortKey, setSortKey] = useState<SortKey | null>(null);
-  const [sortDir, setSortDir] = useState<SortDirection>("asc");
+  const sortKey = filter.sortBy;
+  const sortDir = filter.sortDir;
 
   const normalizedUser = currentUserEmail.trim().toLowerCase();
   const isOwnedByUser = (trade: Trade) =>
     Boolean(normalizedUser) &&
     trade.trader.trim().toLowerCase() === normalizedUser;
 
-  const displayedTrades = useMemo(() => {
-    if (!sortKey) return trades;
-
-    return [...trades].sort((a, b) => {
-      const valA = getSortValue(a, sortKey);
-      const valB = getSortValue(b, sortKey);
-
-      if (typeof valA === "number" && typeof valB === "number") {
-        return sortDir === "asc" ? valA - valB : valB - valA;
-      }
-
-      const cmp = String(valA).localeCompare(String(valB));
-      return sortDir === "asc" ? cmp : -cmp;
-    });
-  }, [trades, sortKey, sortDir]);
+  const displayedTrades = trades;
 
   const selectableTrades = displayedTrades.filter(
     (t) => t.status === "ACTIVE" && isOwnedByUser(t)
@@ -109,24 +94,34 @@ export function TradeTable({
     selectableTrades.length > 0 &&
     selectableTrades.every((t) => selectedIds.includes(getTradeId(t)));
 
-  function handleSort(key: SortKey) {
-    if (sortKey === key) {
-      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+  const activeColumn =
+    SORTABLE_COLUMNS.find((col) => col.key === sortKey) ??
+    SORTABLE_COLUMNS[SORTABLE_COLUMNS.length - 1];
+  const isDefaultSort =
+    sortKey === DEFAULT_SORT_KEY && sortDir === DEFAULT_SORT_DIR;
+
+  function handleSort(col: SortColumnDef) {
+    if (sortKey === col.key) {
+      onFilterChange({
+        sortBy: col.key,
+        sortDir: sortDir === "asc" ? "desc" : "asc",
+        pageNumber: 1,
+      });
     } else {
-      setSortKey(key);
-      setSortDir("asc");
+      onFilterChange({
+        sortBy: col.key,
+        sortDir: col.initialDir,
+        pageNumber: 1,
+      });
     }
   }
 
-  function renderSortIcon(key: SortKey) {
-    if (sortKey !== key) {
-      return <span className="sort-icon muted">⇅</span>;
-    }
-    return (
-      <span className="sort-icon sort-active">
-        {sortDir === "asc" ? "▲" : "▼"}
-      </span>
-    );
+  function handleResetSort() {
+    onFilterChange({
+      sortBy: DEFAULT_SORT_KEY,
+      sortDir: DEFAULT_SORT_DIR,
+      pageNumber: 1,
+    });
   }
 
   return (
@@ -184,6 +179,22 @@ export function TradeTable({
             <option value="SELL">SELL</option>
           </select>
 
+          <div className="sort-badge">
+            <span className="muted">Sort:</span>
+            <strong>
+              {activeColumn.label} {sortDir === "asc" ? "↑" : "↓"}
+            </strong>
+            {!isDefaultSort && (
+              <button
+                type="button"
+                className="link-button sort-reset-btn"
+                onClick={handleResetSort}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
             className="btn btn-danger-outline"
@@ -217,48 +228,34 @@ export function TradeTable({
                   onChange={(e) => onToggleSelectAll(e.target.checked)}
                 />
               </th>
-              <th className="sortable" onClick={() => handleSort("symbol")}>
-                Symbol {renderSortIcon("symbol")}
-              </th>
-              <th className="sortable" onClick={() => handleSort("trader")}>
-                Trader {renderSortIcon("trader")}
-              </th>
-              <th className="sortable" onClick={() => handleSort("side")}>
-                Side {renderSortIcon("side")}
-              </th>
-              <th
-                className="text-right sortable"
-                onClick={() => handleSort("quantity")}
-              >
-                Qty {renderSortIcon("quantity")}
-              </th>
-              <th
-                className="text-right sortable"
-                onClick={() => handleSort("price")}
-              >
-                Price {renderSortIcon("price")}
-              </th>
-              <th
-                className="text-right sortable"
-                onClick={() => handleSort("notional")}
-              >
-                Notional {renderSortIcon("notional")}
-              </th>
-              <th className="sortable" onClick={() => handleSort("book")}>
-                Book {renderSortIcon("book")}
-              </th>
-              <th
-                className="sortable"
-                onClick={() => handleSort("counterParty")}
-              >
-                Counterparty {renderSortIcon("counterParty")}
-              </th>
-              <th className="sortable" onClick={() => handleSort("status")}>
-                Status {renderSortIcon("status")}
-              </th>
-              <th className="sortable" onClick={() => handleSort("updatedAt")}>
-                Updated {renderSortIcon("updatedAt")}
-              </th>
+              {SORTABLE_COLUMNS.map((col) => {
+                const isActive = sortKey === col.key;
+                const ariaSort = isActive
+                  ? sortDir === "asc"
+                    ? "ascending"
+                    : "descending"
+                  : "none";
+                const arrow = isActive ? (sortDir === "asc" ? "▲" : "▼") : "⇅";
+
+                return (
+                  <th
+                    key={col.key}
+                    aria-sort={ariaSort}
+                    className={col.align === "right" ? "text-right" : undefined}
+                  >
+                    <button
+                      type="button"
+                      className={`sort-btn ${isActive ? "is-active" : ""}`}
+                      onClick={() => handleSort(col)}
+                    >
+                      <span>{col.label}</span>
+                      <span className="sort-icon" aria-hidden="true">
+                        {arrow}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
               <th className="text-right">Actions</th>
             </tr>
           </thead>
@@ -337,8 +334,8 @@ export function TradeTable({
                         {trade.status}
                       </span>
                     </td>
-                    <td className="mono muted">
-                      {formatTime(trade.updatedAt || trade.tradeTimestamp)}
+                    <td className="mono muted updated-cell">
+                      {formatDateTime(trade.updatedAt || trade.tradeTimestamp)}
                     </td>
                     <td className="text-right actions-cell">
                       {canModify ? (
@@ -371,37 +368,63 @@ export function TradeTable({
       </div>
 
       {/* Pagination */}
-      <div className="blotter-footer muted">
-        <span>
-          Showing {displayedTrades.length} of {totalItems} trades
-        </span>
+      {(() => {
+        const safeTotalPages = Math.max(1, totalPages);
+        const pageNumbers = Array.from(
+          { length: safeTotalPages },
+          (_, i) => i + 1
+        );
 
-        <div className="pagination-controls">
-          <button
-            type="button"
-            className="btn btn-small btn-secondary"
-            disabled={filter.pageNumber <= 1}
-            onClick={() =>
-              onFilterChange({ pageNumber: filter.pageNumber - 1 })
-            }
-          >
-            Previous
-          </button>
-          <span>
-            Page {filter.pageNumber} of {Math.max(1, totalPages)}
-          </span>
-          <button
-            type="button"
-            className="btn btn-small btn-secondary"
-            disabled={filter.pageNumber >= totalPages}
-            onClick={() =>
-              onFilterChange({ pageNumber: filter.pageNumber + 1 })
-            }
-          >
-            Next
-          </button>
-        </div>
-      </div>
+        return (
+          <div className="blotter-footer muted">
+            <span>
+              Showing {displayedTrades.length} of {totalItems} trades
+            </span>
+
+            <div className="pagination-controls">
+              <button
+                type="button"
+                className="btn btn-small btn-secondary"
+                disabled={filter.pageNumber <= 1}
+                onClick={() =>
+                  onFilterChange({ pageNumber: filter.pageNumber - 1 })
+                }
+              >
+                Previous
+              </button>
+              <label className="page-jump">
+                <span>Page</span>
+                <select
+                  aria-label="Select page number"
+                  className="page-select"
+                  value={Math.min(filter.pageNumber, safeTotalPages)}
+                  disabled={safeTotalPages <= 1}
+                  onChange={(e) =>
+                    onFilterChange({ pageNumber: Number(e.target.value) })
+                  }
+                >
+                  {pageNumbers.map((page) => (
+                    <option key={page} value={page}>
+                      {page}
+                    </option>
+                  ))}
+                </select>
+                <span>of {safeTotalPages}</span>
+              </label>
+              <button
+                type="button"
+                className="btn btn-small btn-secondary"
+                disabled={filter.pageNumber >= safeTotalPages}
+                onClick={() =>
+                  onFilterChange({ pageNumber: filter.pageNumber + 1 })
+                }
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

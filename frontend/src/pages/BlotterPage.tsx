@@ -28,6 +28,8 @@ const DEFAULT_FILTER: TradeFilter = {
   side: "",
   pageNumber: 1,
   pageSize: 20,
+  sortBy: "updatedAt",
+  sortDir: "desc",
 };
 
 /**

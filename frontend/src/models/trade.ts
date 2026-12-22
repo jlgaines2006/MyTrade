@@ -6,6 +6,20 @@ export type { Trade, TradePage };
 export type TradeSide = Trade["side"];
 export type TradeStatus = Trade["status"];
 
+export type TradeSortKey =
+  | "symbol"
+  | "trader"
+  | "side"
+  | "quantity"
+  | "price"
+  | "total"
+  | "book"
+  | "counterParty"
+  | "status"
+  | "updatedAt";
+
+export type SortDirection = "asc" | "desc";
+
 export type TradeInput = Pick<
   Trade,
   "symbol" | "side" | "quantity" | "price" | "book" | "counterParty"
@@ -18,6 +32,8 @@ export interface TradeFilter {
   side: "" | TradeSide;
   pageNumber: number;
   pageSize: number;
+  sortBy: TradeSortKey;
+  sortDir: SortDirection;
 }
 
 /**

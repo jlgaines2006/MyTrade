@@ -99,16 +99,18 @@ export class TradeDataService extends BaseService {
     }
 
     /// <summary>
-    /// Retrieves a page of trades matching the user, status and side filters.
+    /// Retrieves a page of trades matching the user, status, side, and sort parameters.
     /// </summary>
     public getTradesByUser(
         user: string,
         status: string = "",
         side: string = "",
         pageNumber: number = TradePage.DefaultPageNumber,
-        pageSize: number = TradePage.DefaultPageSize
+        pageSize: number = TradePage.DefaultPageSize,
+        sortBy: string = "updatedAt",
+        sortDir: "asc" | "desc" = "desc"
     ): Promise<TradePage> {
-        return this._tradeManager.getTrades(user, status, side, pageNumber, pageSize)
+        return this._tradeManager.getTrades(user, status, side, pageNumber, pageSize, sortBy, sortDir)
             .then((tradePage:TradePage) => {
                 return tradePage;
             })

@@ -5,6 +5,83 @@
 
 **MyTrade** is a sample real-time trading platform that allows multiple traders to view all trades across the desk and execute or manage their own trades.
 
+Created by James Larry Gaines II as a take-home exercise. 
+
+
+### Build & Run
+
+#### 1. Easy way to run
+
+You can run any of the following :
+```bash
+# Windows:
+BuildAndRunWin.bat
+# WSL / Linux:
+BuildAndRunLinux.sh
+# macOS:
+BuildAndRunMac.sh
+```
+
+
+Each service has its own scripts for Windows, Linux and macOS. This is to easily test locally if you don't have docker installed.
+Before the whole system was dockerized, it was tested by me locally on a windows machine.
+
+Or do the following below
+
+#### 1. Start User Service
+```bash
+cd backend/user-service
+npm install
+# Windows:
+npm run build-win-user-service && npm run start-win-user-service
+# WSL / Linux:
+npm run build-user-service && npm run start-user-service
+# macOS:
+npm run build-mac-user-service && npm run start-mac-user-service
+```
+
+#### 2. Start Price Update Service
+```bash
+cd backend/price-update-service
+npm install
+# Windows:
+npm run build-win-price-update && npm run start-win-price-update
+# WSL / Linux:
+npm run build-price-update && npm run start-price-update
+# macOS:
+npm run build-mac-price-update && npm run start-mac-price-update
+```
+
+#### 3. Start Trader Service
+```bash
+cd backend/trader-service
+npm install
+# Windows:
+npm run build-win-trader-service && npm run start-win-trader-service
+# WSL / Linux:
+npm run build-trader-service && npm run start-trader-service
+# macOS:
+npm run build-mac-trader-service && npm run start-mac-trader-service
+```
+
+#### 4. Start Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## Demo Accounts
+
+When `trader-service` starts, `SeederService` seeds 5 sample trader accounts and 1,000 trades automatically:
+
+- **Emails:** `trader1@mytrade.com` through `trader5@mytrade.com`
+- **Password:** `MyTradeDemo!2026`
+```
+
+
 ### Key Features
 
 - **Real-time Price Updates** — Live simulated market prices streamed to all connected clients.
@@ -152,6 +229,8 @@ Contains Postman collections and environment files for testing both the REST API
 
 To test using postman :
 
+Make sure that MongoDB URl on .env files are pointed to the correct MongoDB Database. You don't need to create the collections as this will be auto-created.
+
 
 Import `MyTrade.postman_collection.json` and
 `MyTrade.local.postman_environment.json` into Postman, and select the
@@ -170,11 +249,11 @@ only the origin. Trader and User Service HTTP requests explicitly include
 
 ## Run the automated collection
 
-Start User Service, Trader Service and Price Update Service against a mongodb database, then run the
+Start User Service, Trader Service and Price Update Service against a disposable development database, then run the
 entire collection in order. User Service exposes `POST /v1/users/authenticate`, `POST /v1/users/validate`, and
-`GET /v1/users` (account creation and deletion are not exposed). The collection authenticates using a seeded
+`GET /v1/users` (account creation and deletion are not exposed), so the collection authenticates using a seeded
 development account (`testUserEmail` / `testUserPassword`, defaulting to `trader1@mytrade.com` / `MyTradeDemo!2026`),
-tests the trade operations, checks Socket.IO messages and price updates, and cancels the created test trades.
+tests the trade operations (including server-side sorting via `sortBy` and `sortDir`), checks Socket.IO messages and price updates, and cancels the created test trades.
 
 The User Service tests call `POST /v1/users/validate` to verify valid,
 unknown, missing and invalid-refresh tokens, check the returned expiry and user ID,
@@ -301,9 +380,12 @@ validation to finish after the Socket.IO join packet is accepted.
 
 ### Environment Configuration
 
+For MongoDB Configuration, I will provide the .env
+
 1. **`backend/user-service/.env`**
    ```env
-   MONGODB_URI=mongodb://localhost:27017/MyTrades
+   MONGODB_URI=<to be provided>
+
    LOGMANAGER_LEVEL=debug
    LOGMANAGER_INCLUDECONSOLE=true
    ENABLECORSCHECK=false
@@ -315,7 +397,8 @@ validation to finish after the Socket.IO join packet is accepted.
 
 2. **`backend/trader-service/.env`**
    ```env
-   MONGODB_URI=mongodb://localhost:27017/MyTrades
+      MONGODB_URI=<to be provided>
+
    LOGMANAGER_LEVEL=debug
    LOGMANAGER_INCLUDECONSOLE=true
    ENABLECORSCHECK=false
@@ -328,7 +411,8 @@ validation to finish after the Socket.IO join packet is accepted.
 
 3. **`backend/price-update-service/.env`**
    ```env
-   MONGODB_URI=mongodb://localhost:27017/MyTrades
+      MONGODB_URI=<to be provided>
+
    LOGMANAGER_LEVEL=debug
    LOGMANAGER_INCLUDECONSOLE=true
    ENABLECORSCHECK=false
@@ -346,55 +430,3 @@ validation to finish after the Socket.IO join packet is accepted.
    ```
 
 > **Note:** `ENCRYPTION_KEY` and `ENCRYPTION_IV` must match between `user-service` and `trader-service` (both must be 16 UTF-8 bytes).
-
-### Build & Run
-
-Each service has its own script for Windows and Linux. This is to easily test locally if you don't have docker installed. 
-Before the whole system was dockerized, it was tested by me locally on a windows machine.
-
-#### 1. Start User Service
-```bash
-cd backend/user-service
-npm install
-# Windows:
-npm run build-win-user-service && npm run start-win-user-service
-# macOS / Linux:
-npm run build-user-service && npm run start-user-service
-```
-
-#### 2. Start Price Update Service
-```bash
-cd backend/price-update-service
-npm install
-# Windows:
-npm run build-win-price-update && npm run start-win-price-update
-# macOS / Linux:
-npm run build-price-update && npm run start-price-update
-```
-
-#### 3. Start Trader Service
-```bash
-cd backend/trader-service
-npm install
-# Windows:
-npm run build-win-trader-service && npm run start-win-trader-service
-# macOS / Linux:
-npm run build-trader-service && npm run start-trader-service
-```
-
-#### 4. Start Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
----
-
-## Demo Accounts
-
-When `trader-service` starts, `SeederService` seeds 5 sample trader accounts and 1,000 trades automatically:
-
-- **Emails:** `trader1@mytrade.com` through `trader5@mytrade.com`
-- **Password:** `MyTradeDemo!2026`
-```

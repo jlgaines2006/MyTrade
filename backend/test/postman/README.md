@@ -21,7 +21,7 @@ Start User Service, Trader Service and Price Update Service against a disposable
 entire collection in order. User Service exposes `POST /v1/users/authenticate`, `POST /v1/users/validate`, and
 `GET /v1/users` (account creation and deletion are not exposed), so the collection authenticates using a seeded
 development account (`testUserEmail` / `testUserPassword`, defaulting to `trader1@mytrade.com` / `MyTradeDemo!2026`),
-tests the trade operations, checks Socket.IO messages and price updates, and cancels the created test trades.
+tests the trade operations (including server-side sorting via `sortBy` and `sortDir`), checks Socket.IO messages and price updates, and cancels the created test trades.
 
 The User Service tests call `POST /v1/users/validate` to verify valid,
 unknown, missing and invalid-refresh tokens, check the returned expiry and user ID,

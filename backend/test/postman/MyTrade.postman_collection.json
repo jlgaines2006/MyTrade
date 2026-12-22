@@ -671,7 +671,7 @@
     },
     {
       "name": "Trader Service - Trades",
-      "description": "Tests trade creation, listing, pagination, filtering, lookup by ID, update, single cancellation, and bulk cancellation on trader-service.",
+      "description": "Tests trade creation, listing, pagination, server-side sorting, filtering, lookup by ID, update, single cancellation, and bulk cancellation on trader-service.",
       "item": [
         {
           "name": "Get All Trades (Unauthorized - 401)",
@@ -969,6 +969,383 @@
                 }
               ]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Trades (Sorted by Symbol Asc)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns trades sorted by symbol ascending', function () {",
+                  "    const page = pm.response.json();",
+                  "    pm.expect(page.trades).to.be.an('array').and.not.be.empty;",
+                  "    for (let i = 1; i < page.trades.length; i++) {",
+                  "        pm.expect(String(page.trades[i - 1].symbol).localeCompare(String(page.trades[i].symbol))).to.be.at.most(0);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=1&pageSize=10&sortBy=symbol&sortDir=asc",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trades",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "symbol"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "asc"
+                }
+              ]
+            },
+            "description": "Verifies server-side ascending sort by symbol across all paginated trades."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Trades (Sorted by Total Desc)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns trades sorted by computed total (quantity * price) descending', function () {",
+                  "    const page = pm.response.json();",
+                  "    pm.expect(page.trades).to.be.an('array').and.not.be.empty;",
+                  "    for (let i = 1; i < page.trades.length; i++) {",
+                  "        const prevtotal = page.trades[i - 1].quantity * page.trades[i - 1].price;",
+                  "        const currtotal = page.trades[i].quantity * page.trades[i].price;",
+                  "        pm.expect(prevtotal).to.be.at.least(currtotal);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=1&pageSize=10&sortBy=total&sortDir=desc",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trades",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "total"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Verifies server-side descending sort by computed total (quantity * price) across all paginated trades."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Trades (Invalid Sort - 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns invalid sort error message', function () {",
+                  "    pm.expect(pm.response.json().message).to.eql('Invalid sortBy or sortDir');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=1&pageSize=10&sortBy=invalidField&sortDir=up",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trades",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "invalidField"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "up"
+                }
+              ]
+            },
+            "description": "Verifies invalid sortBy or sortDir query parameters are rejected with 400."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Trades (Page 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns page 2 with valid pagination metadata', function () {",
+                  "    const page = pm.response.json();",
+                  "    pm.expect(page.pageNumber).to.eql(2);",
+                  "    pm.expect(page.pageSize).to.eql(10);",
+                  "    pm.expect(page.trades).to.be.an('array');",
+                  "    pm.expect(page.totalPages).to.eql(Math.ceil(page.totalItems / page.pageSize));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=2&pageSize=10&sortBy=updatedAt&sortDir=desc",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trades",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "2"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "updatedAt"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Verifies direct page-number navigation (page 2) with default updatedAt descending sort."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Trades (Filtered by Trader)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns only trades belonging to the filtered trader', function () {",
+                  "    const page = pm.response.json();",
+                  "    const expectedTrader = pm.variables.get('testUserEmail').toLowerCase();",
+                  "    pm.expect(page.trades).to.be.an('array').and.not.be.empty;",
+                  "    for (const trade of page.trades) {",
+                  "        pm.expect(String(trade.trader).toLowerCase()).to.eql(expectedTrader);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=1&pageSize=10&trader={{testUserEmail}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trades",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "trader",
+                  "value": "{{testUserEmail}}"
+                }
+              ]
+            },
+            "description": "Verifies filtering GET /v1/trades/all by trader email."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Trades by User (Sorted by Price Desc)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns authenticated user trades sorted by price descending', function () {",
+                  "    const page = pm.response.json();",
+                  "    const expectedTrader = pm.variables.get('testUserEmail').toLowerCase();",
+                  "    pm.expect(page.trades).to.be.an('array').and.not.be.empty;",
+                  "    for (let i = 0; i < page.trades.length; i++) {",
+                  "        pm.expect(String(page.trades[i].trader).toLowerCase()).to.eql(expectedTrader);",
+                  "        if (i > 0) {",
+                  "            pm.expect(page.trades[i - 1].price).to.be.at.least(page.trades[i].price);",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/v1/trades/trader?pageNumber=1&pageSize=10&sortBy=price&sortDir=desc",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "trades",
+                "trader"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "price"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Verifies server-side sorting on GET /v1/trades/trader."
           },
           "response": []
         },

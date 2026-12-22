@@ -99,6 +99,29 @@ export class TraderController {
         return pagination;
     }
 
+    private getTradeSort(req: Request): { sortBy: string; sortDir: "asc" | "desc" } | undefined {
+        const sortByQuery = req.query.sortBy;
+        const sortDirQuery = req.query.sortDir;
+
+        if ((sortByQuery !== undefined && typeof sortByQuery !== "string") ||
+            (sortDirQuery !== undefined && typeof sortDirQuery !== "string")) {
+            return undefined;
+        }
+
+        const sortBy = sortByQuery === undefined || sortByQuery.trim() === ""
+            ? "updatedAt"
+            : sortByQuery.trim();
+        const sortDirRaw = sortDirQuery === undefined || sortDirQuery.trim() === ""
+            ? "desc"
+            : sortDirQuery.trim().toLowerCase();
+
+        if (!TradeManager.IsValidSortField(sortBy) || (sortDirRaw !== "asc" && sortDirRaw !== "desc")) {
+            return undefined;
+        }
+
+        return { sortBy, sortDir: sortDirRaw };
+    }
+
     public async getAllTrades(req: Request, res: Response): Promise<void> {
         try {
             const authorizedUserId = await this.authorizeTradeRequest(req, res);
@@ -112,6 +135,12 @@ export class TraderController {
                 return;
             }
 
+            const sort = this.getTradeSort(req);
+            if (!sort) {
+                res.status(400).json({ message: "Invalid sortBy or sortDir" });
+                return;
+            }
+
             const trader = req.query.trader ?? "";
             const status = req.query.status ?? "";
             const side = req.query.side ?? "";
@@ -121,7 +150,7 @@ export class TraderController {
             }
 
             const trades = await this._traderDataService.getTradesByUser(
-                trader, status, side, pagination.pageNumber, pagination.pageSize
+                trader, status, side, pagination.pageNumber, pagination.pageSize, sort.sortBy, sort.sortDir
             );
             res.json(trades);
         } catch (err) {
@@ -143,6 +172,12 @@ export class TraderController {
                 return;
             }
 
+            const sort = this.getTradeSort(req);
+            if (!sort) {
+                res.status(400).json({ message: "Invalid sortBy or sortDir" });
+                return;
+            }
+
             const status = req.query.status ?? "";
             const side = req.query.side ?? "";
             if (typeof status !== "string" || typeof side !== "string") {
@@ -151,7 +186,7 @@ export class TraderController {
             }
 
             const trades = await this._traderDataService.getTradesByUser(
-                authorizedUserId, status, side, pagination.pageNumber, pagination.pageSize
+                authorizedUserId, status, side, pagination.pageNumber, pagination.pageSize, sort.sortBy, sort.sortDir
             );
             res.json(trades);
         } catch (err) {

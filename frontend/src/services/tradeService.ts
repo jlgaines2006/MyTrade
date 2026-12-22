@@ -23,6 +23,8 @@ export const tradeService: ITradeService = {
     if (filter.trader) params.set("trader", filter.trader);
     if (filter.status) params.set("status", filter.status);
     if (filter.side) params.set("side", filter.side);
+    if (filter.sortBy) params.set("sortBy", filter.sortBy);
+    if (filter.sortDir) params.set("sortDir", filter.sortDir);
 
     return traderApiRequest<TradePage>(
       `/trades/all?${params.toString()}`,

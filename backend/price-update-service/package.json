@@ -11,7 +11,11 @@
     "clean-win-price-update": "if exist \"dist\" rmdir /s /q \"dist\"",
     "build-win-price-update": "npm run clean-win-price-update && node node_modules/typescript/bin/tsc && npm run copy-win-price-update",
     "copy-win-price-update": "(robocopy \".\\node_modules\" \"dist\\backend\\price-update-service\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \".\\package.json\" \"dist\\backend\\price-update-service\\package.json\" >nul) && (robocopy \"..\\backend-shared\\node_modules\" \"dist\\backend\\backend-shared\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\backend-shared\\package.json\" \"dist\\backend\\backend-shared\\package.json\" >nul) && (robocopy \"..\\backend-models\\node_modules\" \"dist\\backend\\backend-models\\node_modules\" /E /XD .bin /XF .package-lock.json /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP & if errorlevel 8 exit /b 1 & copy /Y \"..\\backend-models\\package.json\" \"dist\\backend\\backend-models\\package.json\" >nul)",
-    "start-win-price-update": "node --env-file-if-exists=.env dist/backend/price-update-service/price-update.server.js"
+    "start-win-price-update": "node --env-file-if-exists=.env dist/backend/price-update-service/price-update.server.js",
+    "clean-mac-price-update": "rm -rf dist",
+    "build-mac-price-update": "npm run clean-mac-price-update && node node_modules/typescript/bin/tsc && npm run copy-mac-price-update",
+    "copy-mac-price-update": "mkdir -p dist/backend/price-update-service/node_modules dist/backend/backend-shared/node_modules dist/backend/backend-models/node_modules && cp package.json dist/backend/price-update-service/ && cp -a node_modules/* dist/backend/price-update-service/node_modules/ && cp ../backend-shared/package.json dist/backend/backend-shared/ && cp -a ../backend-shared/node_modules/* dist/backend/backend-shared/node_modules/ && cp ../backend-models/package.json dist/backend/backend-models/ && cp -a ../backend-models/node_modules/* dist/backend/backend-models/node_modules/",
+    "start-mac-price-update": "node --env-file-if-exists=.env dist/backend/price-update-service/price-update.server.js"
   },
   "keywords": [],
   "author": "",
