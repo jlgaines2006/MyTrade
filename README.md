@@ -79,7 +79,7 @@ MyTrade/
 
 - **Node.js** v20+ (v22 recommended)
 - **MongoDB** 7+ running locally or remotely. 
-- **If you will be running the services on your local, use the .env files attached to this project. The mongoDB URI is pointed to a sample MongoDb Atlas.**
+- **If you will be running the services on your local, make sure you have a mongoDB instance running locally or remotely. If you don't have, drop me a note and I can send you an .env file which points to a remove MongoDB Atlas Server**
   
   
 
