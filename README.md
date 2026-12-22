@@ -57,7 +57,7 @@ MyTrade/
    - **`trader-service` (`:8081`)** owns trade CRUD, pagination, server-side sorting, and `TradesRoom` Socket.IO broadcasts, delegating Bearer token validation to `user-service`.
    - **`price-update-service` (`:8080`)** operates independently to generate and stream market price ticks over `PricesRoom`.
 2. **Native MongoDB Driver with Typed Collections**
-   - Uses the official `mongodb` Node.js driver (`db.collection<T>()`) rather than an ODM like Mongoose for lower overhead and explicit control over compound indexes, `ObjectId` handling, and aggregation pipelines (used for server-side sorting by computed `Total = quantity * price`).
+   - Uses the official `mongodb` Node.js driver (`db.collection<T>()`).
 3. **Write-Before-Publish Data Integrity**
    - `TradeDataService` broadcasts Socket.IO `CREATE`, `UPDATE`, and `CANCEL` events *only after* MongoDB confirms the write, publishing the persisted record as the event payload.
 4. **Shared TypeScript Models & Shared Infrastructure**
