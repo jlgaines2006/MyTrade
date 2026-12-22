@@ -1,0 +1,33 @@
+$kind: http-request
+name: Create Trade
+method: POST
+url: "{{traderBaseUrl}}/trades"
+description: Send with the Trader Socket.IO request connected and joined. A CREATE event with the saved trade is expected.
+headers:
+  - key: Authorization
+    value: "Bearer {{socketAuthToken}}"
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {
+      "symbol": "AAPL",
+      "side": "BUY",
+      "quantity": 10,
+      "price": 250,
+      "book": "SOCKET-TEST",
+      "counterParty": "CP-TEST",
+      "status": "ACTIVE"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('Creates a trade for the authenticated account', function () {
+          pm.response.to.have.status(201);
+          const trade = pm.response.json();
+          pm.expect(trade._id).to.be.a('string').and.not.be.empty;
+          pm.expect(trade.trader).to.eql(pm.collectionVariables.get('socketTestEmail'));
+          pm.collectionVariables.set('socketTradeId', trade._id);
+      });

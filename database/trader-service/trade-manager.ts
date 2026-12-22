@@ -303,7 +303,7 @@ export class TradeManager {
                 return Promise.all([
                     collection.countDocuments(filter),
                     collection.find(filter)
-                        .sort({ _id: -1 })
+                        .sort({ updatedAt: -1, _id: -1 })
                         .skip(skip)
                         .limit(pageSize)
                         .toArray()

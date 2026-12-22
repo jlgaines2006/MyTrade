@@ -1,0 +1,8 @@
+$kind: socket.io-message
+id: 72d99530-feb6-48ce-9317-866a4b62e1ef
+name: Leave PricesRoom
+eventName: leave
+acknowledgement: false
+args:
+  - contentType: text
+    content: PricesRoom

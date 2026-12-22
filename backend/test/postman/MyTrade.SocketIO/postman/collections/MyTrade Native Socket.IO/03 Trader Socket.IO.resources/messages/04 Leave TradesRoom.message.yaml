@@ -1,0 +1,8 @@
+$kind: socket.io-message
+id: 31aa292a-602b-4b1b-82db-134581b7983e
+name: Leave TradesRoom
+eventName: leave
+acknowledgement: false
+args:
+  - contentType: text
+    content: TradesRoom

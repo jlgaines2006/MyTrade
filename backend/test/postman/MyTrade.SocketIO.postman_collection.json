@@ -1,0 +1,2182 @@
+{
+  "info": {
+    "_postman_id": "17c85aee-fff0-4452-a001-a16bea69d3db",
+    "name": "MyTrade Socket.IO Automated Tests",
+    "description": "Focused automated Socket.IO integration tests for Trader Service and Price Update Service. Creates and authenticates a temporary test account, verifies private room authorization and trade events using real Socket.IO over HTTP polling, cancels the test trade, deletes the temporary user and verifies token revocation after account deletion. The Price Update Service tests join PricesRoom and verify live events. Run all folders against the intended disposable development database. Cancelled test trade records remain because the trade API does not expose hard deletion.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "traderBaseUrl",
+      "value": "http://localhost:8081/v1",
+      "type": "string"
+    },
+    {
+      "key": "priceBaseUrl",
+      "value": "http://localhost:8080/v1",
+      "type": "string"
+    },
+    {
+      "key": "testUserEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testUserPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testUserFirstName",
+      "value": "Postman",
+      "type": "string"
+    },
+    {
+      "key": "testUserLastName",
+      "value": "Tester",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tradeId1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tradeId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tradeId3",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tradeIdSocket",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "traderSocketSid",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "priceSocketSid",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdTestUserEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authenticatedTestUserEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "traderRoom",
+      "value": "TradesRoom",
+      "type": "string"
+    },
+    {
+      "key": "priceRoom",
+      "value": "PricesRoom",
+      "type": "string"
+    },
+    {
+      "key": "engineIoVersion",
+      "value": "4",
+      "type": "string"
+    },
+    {
+      "key": "engineIoTransport",
+      "value": "polling",
+      "type": "string"
+    },
+    {
+      "key": "traderSocketUrl",
+      "value": "ws://localhost:8081/v1",
+      "type": "string"
+    },
+    {
+      "key": "priceSocketUrl",
+      "value": "ws://localhost:8080/v1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Trader Service - Users & Auth",
+      "description": "Tests account creation, validation, authentication, bearer token protection, and user profile lookup on trader-service.",
+      "item": [
+        {
+          "name": "Create User",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = pm.variables.replaceIn('{{$guid}}');",
+                  "pm.collectionVariables.set('testUserEmail', 'postman-test-' + suffix + '@mytrade.invalid');",
+                  "pm.collectionVariables.set('testUserPassword', pm.variables.replaceIn('{{$guid}}'));",
+                  "for (const key of ['authToken', 'createdTestUserEmail', 'authenticatedTestUserEmail', 'tradeId1', 'tradeId2', 'tradeId3', 'tradeIdSocket', 'traderSocketSid', 'priceSocketSid']) {",
+                  "    pm.collectionVariables.set(key, '');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creates the generated test account', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.collectionVariables.set('createdTestUserEmail', pm.collectionVariables.get('testUserEmail'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\",\n  \"password\": \"{{testUserPassword}}\",\n  \"firstName\": \"{{testUserFirstName}}\",\n  \"lastName\": \"{{testUserLastName}}\"\n}"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/users",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticate User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Authenticates the generated test account and saves its GUID token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.token).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);",
+                  "    pm.collectionVariables.set('authToken', json.token);",
+                  "    pm.collectionVariables.set('authenticatedTestUserEmail', pm.collectionVariables.get('testUserEmail'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\",\n  \"password\": \"{{testUserPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/users/authenticate",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "users",
+                "authenticate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns public user profile without password', function () {",
+                  "    const json = pm.response.json();",
+                  "    const expectedEmail = pm.collectionVariables.get('testUserEmail').toLowerCase();",
+                  "    pm.expect(json._id).to.eql(expectedEmail);",
+                  "    pm.expect(json.emailAddress).to.eql(expectedEmail);",
+                  "    pm.expect(json.firstName).to.eql(pm.collectionVariables.get('testUserFirstName'));",
+                  "    pm.expect(json.lastName).to.eql(pm.collectionVariables.get('testUserLastName'));",
+                  "    pm.expect(json).to.not.have.property('password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/users",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Trader Service - Socket.IO (TradesRoom)",
+      "description": "Verifies trader-service Socket.IO (Engine.IO v4 HTTP long-polling) room authorization and live trade CREATE broadcast events.",
+      "item": [
+        {
+          "name": "Socket.IO Handshake",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Engine.IO v4 handshake returns session ID', function () {",
+                  "    const body = pm.response.text();",
+                  "    pm.expect(body.startsWith('0')).to.eql(true);",
+                  "    const handshake = JSON.parse(body.substring(1));",
+                  "    pm.expect(handshake.sid).to.be.a('string').and.not.be.empty;",
+                  "    pm.collectionVariables.set('traderSocketSid', handshake.sid);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Socket.IO Connect Namespace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Engine.IO acknowledges namespace connect', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "40"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Socket.IO Poll Namespace Ack",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"40\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives Socket.IO namespace acknowledgement\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const ack = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(ack.sid).to.be.a('string').and.not.be.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Join TradesRoom Without Token (Rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Packet accepted for processing', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"join\",\"{{traderRoom}}\"]"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Unauthorized Room Error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"error\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives expected room authorization or validation error\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[1].message).to.eql(\"Authorization required\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Join TradesRoom With Invalid Token (Rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Packet accepted for processing', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"join\",\"{{traderRoom}}\",\"invalid-token\"]"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Invalid Token Room Error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"error\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives expected room authorization or validation error\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[1].message).to.eql(\"Room authorization failed\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Join Private Room Directly (Rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Packet accepted for processing', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"join\",\"{{traderRoom}}:{{testUserEmail}}\",\"{{authToken}}\"]"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Direct Private Room Error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"error\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives expected room authorization or validation error\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[1].message).to.eql(\"Room authorization failed\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Join TradesRoom With Auth Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Join packet acknowledged', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"join\",\"{{traderRoom}}\",\"{{authToken}}\"]"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Trade to Trigger Broadcast",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Saves tradeIdSocket for broadcast assertion', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json._id).to.be.a('string').and.not.be.empty;",
+                  "    pm.collectionVariables.set('tradeIdSocket', json._id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"TSLA\",\n  \"side\": \"SELL\",\n  \"quantity\": 25,\n  \"price\": 340.0,\n  \"book\": \"BOOK-01\",\n  \"counterParty\": \"CP-01\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/trades",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "trades"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Trade CREATE Broadcast Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"CREATE\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives saved CREATE event for the authenticated user\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[0]).to.eql(\"CREATE\");",
+                  "        pm.expect(payload[1]._id).to.eql(pm.collectionVariables.get('tradeIdSocket'));",
+                  "        pm.expect(payload[1].trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
+                  "        pm.expect(payload[1].symbol).to.eql('TSLA');",
+                  "        pm.expect(payload[1].side).to.eql('SELL');",
+                  "        pm.expect(payload[1].quantity).to.eql(25);",
+                  "        pm.expect(payload[1].price).to.eql(340);",
+                  "        pm.expect(payload[1].status).to.eql(\"ACTIVE\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Trade to Trigger Broadcast",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response indicates update success', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"TSLA\",\n  \"side\": \"SELL\",\n  \"quantity\": 30,\n  \"price\": 341.25,\n  \"tradeTimestamp\": \"2026-12-22T00:00:00.000Z\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/trades/{{tradeIdSocket}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "trades",
+                "{{tradeIdSocket}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Trade UPDATE Broadcast Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"UPDATE\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives saved UPDATE event for the authenticated user\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[0]).to.eql(\"UPDATE\");",
+                  "        pm.expect(payload[1]._id).to.eql(pm.collectionVariables.get('tradeIdSocket'));",
+                  "        pm.expect(payload[1].trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
+                  "        pm.expect(payload[1].symbol).to.eql('TSLA');",
+                  "        pm.expect(payload[1].side).to.eql('SELL');",
+                  "        pm.expect(payload[1].quantity).to.eql(30);",
+                  "        pm.expect(payload[1].price).to.eql(341.25);",
+                  "        pm.expect(payload[1].status).to.eql(\"ACTIVE\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Trade to Trigger Broadcast",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response indicates cancellation success', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/trades/{{tradeIdSocket}}/cancel",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "trades",
+                "{{tradeIdSocket}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Trade CANCEL Broadcast Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"CANCEL\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives saved CANCEL event for the authenticated user\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[0]).to.eql(\"CANCEL\");",
+                  "        pm.expect(payload[1]._id).to.eql(pm.collectionVariables.get('tradeIdSocket'));",
+                  "        pm.expect(payload[1].trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
+                  "        pm.expect(payload[1].symbol).to.eql('TSLA');",
+                  "        pm.expect(payload[1].side).to.eql('SELL');",
+                  "        pm.expect(payload[1].quantity).to.eql(30);",
+                  "        pm.expect(payload[1].price).to.eql(341.25);",
+                  "        pm.expect(payload[1].status).to.eql(\"CANCELLED\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Leave TradesRoom",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Leave packet acknowledged', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"leave\",\"{{traderRoom}}\"]"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Disconnect Socket.IO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "41"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Close Engine.IO Transport",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Engine.IO transport closed', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('traderSocketSid', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "1"
+            },
+            "url": {
+              "raw": "{{traderBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{traderSocketSid}}",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{traderSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Trader Service - Cleanup",
+      "description": "Deletes the temporary test user created during the collection run and verifies that its bearer token is revoked.",
+      "item": [
+        {
+          "name": "Delete Authenticated User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response indicates deletion success', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const createdEmail = pm.collectionVariables.get('createdTestUserEmail');",
+                  "const authenticatedEmail = pm.collectionVariables.get('authenticatedTestUserEmail');",
+                  "const token = pm.collectionVariables.get('authToken');",
+                  "if (!createdEmail || !createdEmail.startsWith('postman-test-') ||",
+                  "    !createdEmail.endsWith('@mytrade.invalid') ||",
+                  "    createdEmail !== authenticatedEmail ||",
+                  "    createdEmail !== pm.collectionVariables.get('testUserEmail') || !token) {",
+                  "    pm.execution.skipRequest();",
+                  "} else {",
+                  "    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/users",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify Token Revoked After User Deletion (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deleted test account token is revoked', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().message).to.eql('Invalid or expired token');",
+                  "});",
+                  "for (const key of ['authToken', 'createdTestUserEmail', 'authenticatedTestUserEmail', 'testUserPassword']) {",
+                  "    pm.collectionVariables.set(key, '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{traderBaseUrl}}/users",
+              "host": [
+                "{{traderBaseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Price Update Service - Socket.IO (PricesRoom)",
+      "description": "Tests price-update-service (default port 8080) via Socket.IO Engine.IO v4 HTTP long-polling: handshake, namespace connect, room validation, joining PricesRoom, receiving live price UPDATE events (AAPL, MSFT, NVDA, TSLA), leaving, and disconnecting.",
+      "item": [
+        {
+          "name": "Socket.IO Handshake",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Engine.IO v4 handshake returns valid session', function () {",
+                  "    const body = pm.response.text();",
+                  "    pm.expect(body.startsWith('0')).to.eql(true);",
+                  "    const handshake = JSON.parse(body.substring(1));",
+                  "    pm.expect(handshake.sid).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(handshake.upgrades).to.include('websocket');",
+                  "    pm.collectionVariables.set('priceSocketSid', handshake.sid);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Socket.IO Connect Namespace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Engine.IO acknowledges namespace connect', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "40"
+            },
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Socket.IO Poll Namespace Ack",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"40\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives Socket.IO namespace acknowledgement\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const ack = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(ack.sid).to.be.a('string').and.not.be.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Join Empty Room (Validation Error)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Packet accepted for processing', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"join\",\"\"]"
+            },
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Room Validation Error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"error\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives expected room authorization or validation error\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const payload = JSON.parse(matching[0].substring(2));",
+                  "        pm.expect(payload[1].message).to.eql(\"Room is required\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Join PricesRoom",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Join PricesRoom acknowledged', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"join\",\"{{priceRoom}}\"]"
+            },
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Live Price Updates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Polling request succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const packets = pm.response.text().split('\\x1e');",
+                  "if (packets.includes('2')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.replaceIn(pm.request.url.toString()),",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+                  "        body: { mode: 'raw', raw: '3' }",
+                  "    }, function (error, response) {",
+                  "        pm.test('Engine.IO heartbeat acknowledged', function () {",
+                  "            pm.expect(error).to.not.exist;",
+                  "            pm.expect(response.code).to.eql(200);",
+                  "        });",
+                  "    });",
+                  "}",
+                  "const matching = packets.filter(function (packet) {",
+                  "    return packet.startsWith(\"42[\\\"UPDATE\\\"\");",
+                  "});",
+                  "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
+                  "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
+                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "    pm.collectionVariables.set(retryKey, retryCount + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "} else {",
+                  "    pm.collectionVariables.unset(retryKey);",
+                  "    pm.test(\"Receives a valid live price UPDATE\", function () {",
+                  "        pm.expect(matching.length, 'Expected Socket.IO packet').to.be.at.least(1);",
+                  "        const expectedSymbols = ['AAPL', 'MSFT', 'NVDA', 'TSLA'];",
+                  "        for (const packet of matching) {",
+                  "            const price = JSON.parse(packet.substring(2))[1];",
+                  "            pm.expect(expectedSymbols).to.include(price.symbol);",
+                  "            pm.expect(price.price).to.be.a('number').and.be.above(0);",
+                  "            pm.expect(price.openingPrice).to.be.a('number').and.be.above(0);",
+                  "            pm.expect(price.previousPrice).to.be.a('number').and.be.above(0);",
+                  "            pm.expect(price.percentDifference).to.be.a('number');",
+                  "            pm.expect(price.priceType).to.eql('UPDATE');",
+                  "        }",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Leave PricesRoom",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Leave PricesRoom acknowledged', function () {",
+                  "    pm.expect(pm.response.text()).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "42[\"leave\",\"{{priceRoom}}\"]"
+            },
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Disconnect Socket.IO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "41"
+            },
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Close Engine.IO Transport",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Engine.IO transport closed', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('priceSocketSid', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain;charset=UTF-8"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "1"
+            },
+            "url": {
+              "raw": "{{priceBaseUrl}}/socket.io/?EIO={{engineIoVersion}}&transport={{engineIoTransport}}&sid={{priceSocketSid}}",
+              "host": [
+                "{{priceBaseUrl}}"
+              ],
+              "path": [
+                "socket.io",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "{{engineIoVersion}}"
+                },
+                {
+                  "key": "transport",
+                  "value": "{{engineIoTransport}}"
+                },
+                {
+                  "key": "sid",
+                  "value": "{{priceSocketSid}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

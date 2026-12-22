@@ -158,7 +158,7 @@ export class TradeDataService extends BaseService {
     private publishTrade(trade: Trade,tradeType:string,userId:string): void {
 
         try {
-            const room = RoomConstants.getTradeRoom(userId);
+            const room = RoomConstants.TRADES;
             const publishedTrade: Trade = { ...trade, trader: userId.trim().toLowerCase() };
             this._socketManager.publish<Trade>(room, tradeType,publishedTrade);
 

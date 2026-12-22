@@ -1,0 +1,19 @@
+$kind: socket.io-request
+id: d01cd098-3e26-4e0b-baaa-45103be3472d
+name: Trader Socket.IO
+description: Connect, send Join TradesRoom with Token, then send the HTTP trade requests to receive CREATE, UPDATE and CANCEL events. Missing or invalid token messages should emit error. Leave TradesRoom unsubscribes from trade updates.
+url: "{{traderSocketUrl}}"
+settings:
+  version: "4"
+  path: /socket.io
+  handshakeTimeout: 10000
+events:
+  - name: CREATE
+    subscribeOnConnect: true
+  - name: UPDATE
+    subscribeOnConnect: true
+  - name: CANCEL
+    subscribeOnConnect: true
+  - name: error
+    subscribeOnConnect: true
+messages: ./03 Trader Socket.IO.resources/messages

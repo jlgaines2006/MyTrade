@@ -1,0 +1,26 @@
+$kind: http-request
+name: Authenticate Test User
+method: POST
+url: "{{traderBaseUrl}}/users/authenticate"
+description: Authenticates the temporary user and saves its token for the Socket.IO join message and HTTP trade requests.
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {
+      "emailAddress": "{{socketTestEmail}}",
+      "password": "{{socketTestPassword}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('Authentication returns the token', function () {
+          pm.response.to.have.status(200);
+          const response = pm.response.json();
+          pm.expect(response.token).to.be.a('string').and.not.be.empty;
+          pm.collectionVariables.set('socketAuthToken', response.token);
+          pm.collectionVariables.set('authenticatedSocketTestEmail', pm.collectionVariables.get('socketTestEmail'));
+      });

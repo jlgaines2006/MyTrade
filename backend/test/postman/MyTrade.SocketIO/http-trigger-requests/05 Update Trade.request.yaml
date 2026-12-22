@@ -1,0 +1,29 @@
+$kind: http-request
+name: Update Trade
+method: PUT
+url: "{{traderBaseUrl}}/trades/{{socketTradeId}}"
+description: Updates the test trade created through this collection. An UPDATE event with the saved quantity and price is expected.
+headers:
+  - key: Authorization
+    value: "Bearer {{socketAuthToken}}"
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {
+      "symbol": "AAPL",
+      "side": "BUY",
+      "quantity": 20,
+      "price": 255,
+      "tradeTimestamp": "{{$isoTimestamp}}",
+      "status": "ACTIVE"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('Updates the test trade', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().success).to.eql(true);
+      });

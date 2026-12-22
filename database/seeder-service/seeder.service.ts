@@ -95,6 +95,7 @@ export class SeederService {
             { key: { status: 1 } },
             { key: { book: 1 } },
             { key: { counterParty: 1 } },
+            { key: { updatedAt: -1, _id: -1 } },
 
             { key: { trader: 1, _id: -1 } },
             { key: { trader: 1, status: 1, _id: -1 } },
@@ -117,7 +118,7 @@ export class SeederService {
 
             const user = new User();
 
-            user.emailAddress = "trader" + index + "@mytrade.invalid";
+            user.emailAddress = "trader" + index + "@mytrade.com";
             user._id = user.emailAddress;
             user.firstName = "Trader";
             user.lastName = index.toString();

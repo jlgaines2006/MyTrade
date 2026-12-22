@@ -56,3 +56,10 @@ npm run start-win
 The Windows build uses the Windows command shell and Robocopy to copy dependencies, excluding
 platform-specific npm launchers. It uses the installed Windows TypeScript
 compiler and the same compiled entry points as the WSL/Linux scripts.
+
+## Postman integration tests
+
+The collection and local environment are available under
+`backend/test/postman`. The accompanying README describes the automated
+HTTP and Socket.IO tests, the required development services, and the native
+Socket.IO client setup.

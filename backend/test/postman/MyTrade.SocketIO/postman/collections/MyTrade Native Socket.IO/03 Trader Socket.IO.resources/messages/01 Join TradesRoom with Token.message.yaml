@@ -1,0 +1,10 @@
+$kind: socket.io-message
+id: 7607f7a2-e20b-48ff-a524-b006706f3b07
+name: Join TradesRoom with Token
+eventName: join
+acknowledgement: false
+args:
+  - contentType: text
+    content: TradesRoom
+  - contentType: text
+    content: "{{socketAuthToken}}"

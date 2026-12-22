@@ -1,0 +1,16 @@
+$kind: http-request
+name: Cancel Trade
+method: PATCH
+url: "{{traderBaseUrl}}/trades/{{socketTradeId}}/cancel"
+description: Cancels the test trade. A CANCEL event with status CANCELLED is expected.
+headers:
+  - key: Authorization
+    value: "Bearer {{socketAuthToken}}"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('Cancels the test trade', function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json().success).to.eql(true);
+      });

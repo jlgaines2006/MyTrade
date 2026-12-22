@@ -1,0 +1,36 @@
+$kind: http-request
+name: Create Test User
+method: POST
+url: "{{traderBaseUrl}}/users"
+description: Creates a unique temporary account for native trade event testing.
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {
+      "emailAddress": "{{socketTestEmail}}",
+      "password": "{{socketTestPassword}}",
+      "firstName": "Socket",
+      "lastName": "Test"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |
+      const suffix = pm.variables.replaceIn('{{$guid}}');
+      pm.collectionVariables.set('socketTestEmail', 'postman-socket-' + suffix + '@mytrade.invalid');
+      pm.collectionVariables.set('socketTestPassword', pm.variables.replaceIn('{{$guid}}'));
+      pm.collectionVariables.set('socketAuthToken', '');
+      pm.collectionVariables.set('socketTradeId', '');
+      pm.collectionVariables.set('createdSocketTestEmail', '');
+      pm.collectionVariables.set('authenticatedSocketTestEmail', '');
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('Creates a temporary test account', function () {
+          pm.response.to.have.status(201);
+          pm.expect(pm.response.json().success).to.eql(true);
+          pm.collectionVariables.set('createdSocketTestEmail', pm.collectionVariables.get('socketTestEmail'));
+      });

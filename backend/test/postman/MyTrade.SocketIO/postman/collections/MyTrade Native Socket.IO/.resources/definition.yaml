@@ -1,0 +1,11 @@
+$kind: collection
+id: dc1e06ef-1d2b-4eea-a3f4-36ddd59ad161
+name: MyTrade Native Socket.IO
+description: Native Socket.IO requests for the private Trader Service trade room and the public Price Update Service price room. Authenticate using the existing HTTP collection, then set socketAuthToken locally before joining the trade room.
+variables:
+  - key: traderSocketUrl
+    value: "ws://localhost:8081"
+  - key: priceSocketUrl
+    value: "ws://localhost:8080"
+  - key: socketAuthToken
+    value: ""

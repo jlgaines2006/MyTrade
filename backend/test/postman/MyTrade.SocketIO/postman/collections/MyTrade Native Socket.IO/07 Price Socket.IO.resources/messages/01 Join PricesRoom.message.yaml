@@ -1,0 +1,8 @@
+$kind: socket.io-message
+id: 2d4cba54-c19f-4fbf-8629-a4f377c90d8a
+name: Join PricesRoom
+eventName: join
+acknowledgement: false
+args:
+  - contentType: text
+    content: PricesRoom

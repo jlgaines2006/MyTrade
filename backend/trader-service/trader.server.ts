@@ -84,8 +84,7 @@ mongoDbManager.connect()
                 return undefined;
             }
 
-            const authorizedRoom = RoomConstants.getTradeRoom(userId);
-            return authorizedRoom;
+            return RoomConstants.TRADES;
         });
 
         httpManager.listen("TraderService", (app) => {

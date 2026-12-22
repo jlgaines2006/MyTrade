@@ -1,0 +1,17 @@
+$kind: socket.io-request
+id: 2801c333-6e5f-4e80-afaa-e990a6959dac
+name: Price Socket.IO
+description: Connect and send Join PricesRoom to receive continuous simulated market prices for AAPL, MSFT, NVDA and TSLA. No authentication token is required.
+url: "{{priceSocketUrl}}"
+settings:
+  version: "4"
+  path: /socket.io
+  handshakeTimeout: 10000
+events:
+  - name: NEW
+    subscribeOnConnect: true
+  - name: UPDATE
+    subscribeOnConnect: true
+  - name: error
+    subscribeOnConnect: true
+messages: ./07 Price Socket.IO.resources/messages

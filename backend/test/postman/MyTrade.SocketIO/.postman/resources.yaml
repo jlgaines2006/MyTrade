@@ -1,0 +1,16 @@
+# Use this workspace to collaborate
+workspace:
+  id: 8e3db4f2-7472-4e64-90fe-39b875a3107d
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+cloudResources:
+  collections:
+    ../postman/collections/MyTrade Native Socket.IO: 6b2a34d326c9dc24a8c72aac
+  globals:
+    ../postman/globals/workspace.globals.yaml: 04a8c2f1-8ef8-4307-8102-9eac8c6b2994
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

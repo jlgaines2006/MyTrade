@@ -37,16 +37,16 @@ export class UserController {
     /// Registers the account and authentication endpoints with the Express router.
     /// </summary>
     public initializeRoutes(): void {
-        this.router.post("/users",
+        this.router.post("/v1/users",
             (req: Request, res: Response) => this.CreateUser(req, res));
 
-        this.router.get("/users",
+        this.router.get("/v1/users",
             (req: Request, res: Response) => this.GetUser(req, res));
 
-        this.router.delete("/users",
+        this.router.delete("/v1/users",
             (req: Request, res: Response) => this.DeleteUser(req, res));
 
-        this.router.post("/users/authenticate",
+        this.router.post("/v1/users/authenticate",
             (req: Request, res: Response) => this.AuthenticateUser(req, res));
     }
 

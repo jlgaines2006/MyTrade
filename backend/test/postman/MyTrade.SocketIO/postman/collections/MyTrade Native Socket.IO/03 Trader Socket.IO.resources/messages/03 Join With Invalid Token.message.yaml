@@ -1,0 +1,10 @@
+$kind: socket.io-message
+id: e47b2191-eb85-434b-9854-6f98a4011eee
+name: Join With Invalid Token
+eventName: join
+acknowledgement: false
+args:
+  - contentType: text
+    content: TradesRoom
+  - contentType: text
+    content: invalid-token

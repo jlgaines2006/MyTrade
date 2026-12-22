@@ -1,0 +1,8 @@
+$kind: socket.io-message
+id: 42aa0df2-2232-40d5-aab6-082b7840c60c
+name: Join Without Token
+eventName: join
+acknowledgement: false
+args:
+  - contentType: text
+    content: TradesRoom

@@ -30,17 +30,17 @@ export class TraderController {
 
     public initializeRoutes(): void {
         // Read routes
-        this.router.get("/trades/all", (req: Request, res: Response) => this.getAllTrades(req, res));
-        this.router.get("/trades/trader", (req: Request, res: Response) => this.getTradesByUser(req, res));
-        this.router.get("/trades/:id", (req: Request, res: Response) => this.getTradeById(req, res));
+        this.router.get("/v1/trades/all", (req: Request, res: Response) => this.getAllTrades(req, res));
+        this.router.get("/v1/trades/trader", (req: Request, res: Response) => this.getTradesByUser(req, res));
+        this.router.get("/v1/trades/:id", (req: Request, res: Response) => this.getTradeById(req, res));
 
         // Create & Update routes
-        this.router.post("/trades", (req: Request, res: Response) => this.addTrade(req, res));
-        this.router.put("/trades/:id", (req: Request, res: Response) => this.updateTrade(req, res));
+        this.router.post("/v1/trades", (req: Request, res: Response) => this.addTrade(req, res));
+        this.router.put("/v1/trades/:id", (req: Request, res: Response) => this.updateTrade(req, res));
 
         // Cancel routes
-        this.router.patch("/trades/:id/cancel", (req: Request, res: Response) => this.cancelTrade(req, res));
-        this.router.patch("/trades/trader/cancel-many", (req: Request, res: Response) => this.cancelMany(req, res));
+        this.router.patch("/v1/trades/:id/cancel", (req: Request, res: Response) => this.cancelTrade(req, res));
+        this.router.patch("/v1/trades/trader/cancel-many", (req: Request, res: Response) => this.cancelMany(req, res));
 
     }
 
@@ -106,15 +106,16 @@ export class TraderController {
                 return;
             }
 
+            const trader = req.query.trader ?? "";
             const status = req.query.status ?? "";
             const side = req.query.side ?? "";
-            if (typeof status !== "string" || typeof side !== "string") {
-                res.status(400).json({ message: "Invalid status or side" });
+            if (typeof trader !== "string" || typeof status !== "string" || typeof side !== "string") {
+                res.status(400).json({ message: "Invalid trader, status or side" });
                 return;
             }
 
             const trades = await this._traderDataService.getTradesByUser(
-                authorizedUserId, status, side, pagination.pageNumber, pagination.pageSize
+                trader, status, side, pagination.pageNumber, pagination.pageSize
             );
             res.json(trades);
         } catch (err) {
