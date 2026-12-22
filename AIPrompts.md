@@ -735,6 +735,16 @@
 
   Presented the report as Markdown for manual copying into AIPrompts.md without modifying the file.
 
+#### 30. Unit Tests
+
+- **Prompts:**
+
+  > create unit tests using node:test. Put them under test folder and appropriately create the folder and file name to represent what is being tested
+
+- **Outcome:**
+
+  Created the unit tests
+
 ---
 
 ## Summary of AI-Assisted Verification

@@ -145,6 +145,25 @@ On startup, `SeederService` automatically seeds 5 demo accounts and 1,000 sample
 
 ## How to Run Tests
 
+### Unit Tests (`node:test`)
+
+Run all 34 backend unit tests (covering `user-service`, `trader-service`, `price-update-service`, `database`, and `backend-shared`) with zero external test framework dependencies:
+
+```bash
+# Cross-platform:
+node backend/test/unit/run-tests.mjs
+
+# Or via OS scripts:
+# Windows:
+RunUnitTestsWin.bat
+# Linux:
+chmod +x RunUnitTestsLinux.sh && ./RunUnitTestsLinux.sh
+# macOS:
+chmod +x RunUnitTestsMac.sh && ./RunUnitTestsMac.sh
+```
+
+### API & Real-Time Integration Tests (Postman)
+
 Automated REST API and Socket.IO integration suites are located in `backend/test/postman/`.
 
 1. Start all services (via Docker Compose or local scripts).

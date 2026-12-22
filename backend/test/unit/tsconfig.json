@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "target": "ES2022",
+    "rootDir": "../../..",
+    "outDir": "dist",
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "typeRoots": ["../../trader-service/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": [
+    "./**/*.test.ts"
+  ]
+}
