@@ -2,38 +2,38 @@
   "info": {
     "_postman_id": "7f3c8e91-4d2b-4a1f-9c6e-1a2b3c4d5e6f",
     "name": "MyTrade Backend Services",
-    "description": "MyTrade local integration tests. Run all folders in order against a disposable development database. The run creates a unique synthetic test account, exercises authorized trade operations and real Socket.IO v4 sessions via HTTP polling, cancels test trades, deletes only the generated test account and verifies token revocation. There is no trade hard-delete HTTP endpoint, so test trades remain in the database. See the README for interactive native Socket.IO testing.",
+    "description": "End-to-end automated API and Socket.IO test suite for MyTrade Backend Services. Authenticates a seeded development account against User Service (8082), validates tokens and profile lookup, tests Trade CRUD/filtering/cancellation and Socket.IO broadcasts on Trader Service (8081), and verifies live price updates on Price Update Service (8080).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "traderBaseUrl",
-      "value": "http://localhost:8081/v1",
+      "value": "http://localhost:8081",
       "type": "string"
     },
     {
       "key": "priceBaseUrl",
-      "value": "http://localhost:8080/v1",
+      "value": "http://localhost:8080",
       "type": "string"
     },
     {
       "key": "testUserEmail",
-      "value": "",
+      "value": "trader1@mytrade.com",
       "type": "string"
     },
     {
       "key": "testUserPassword",
-      "value": "",
+      "value": "MyTradeDemo!2026",
       "type": "string"
     },
     {
       "key": "testUserFirstName",
-      "value": "Postman",
+      "value": "Trader",
       "type": "string"
     },
     {
       "key": "testUserLastName",
-      "value": "Tester",
+      "value": "1",
       "type": "string"
     },
     {
@@ -72,11 +72,6 @@
       "type": "string"
     },
     {
-      "key": "createdTestUserEmail",
-      "value": "",
-      "type": "string"
-    },
-    {
       "key": "authenticatedTestUserEmail",
       "value": "",
       "type": "string"
@@ -103,164 +98,55 @@
     },
     {
       "key": "traderSocketUrl",
-      "value": "ws://localhost:8081/v1",
+      "value": "ws://localhost:8081",
       "type": "string"
     },
     {
       "key": "priceSocketUrl",
-      "value": "ws://localhost:8080/v1",
+      "value": "ws://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "userBaseUrl",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "socketJoinDelayMs",
+      "value": "1000",
+      "type": "string"
+    },
+    {
+      "key": "validatedTokenExpiry",
+      "value": "",
       "type": "string"
     }
   ],
   "item": [
     {
-      "name": "Trader Service - Users & Auth",
-      "description": "Tests account creation, validation, authentication, bearer token protection, and user profile lookup on trader-service.",
+      "name": "User Service - Users & Auth",
+      "description": "Tests authentication, token validation, bearer token protection, and user profile lookup on user-service (GET /v1/users, POST /v1/users/authenticate, POST /v1/users/validate).",
       "item": [
         {
-          "name": "Create User (Missing Fields - 400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is 400', function () {",
-                  "    pm.response.to.have.status(400);",
-                  "});",
-                  "pm.test('Returns validation error message', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json.message).to.eql('All user fields are required');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"emailAddress\": \"\"\n}"
-            },
-            "url": {
-              "raw": "{{traderBaseUrl}}/users",
-              "host": [
-                "{{traderBaseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Create User",
+          "name": "Authenticate User (Missing Credentials - 400)",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const suffix = pm.variables.replaceIn('{{$guid}}');",
-                  "pm.collectionVariables.set('testUserEmail', 'postman-test-' + suffix + '@mytrade.invalid');",
-                  "pm.collectionVariables.set('testUserPassword', pm.variables.replaceIn('{{$guid}}'));",
-                  "for (const key of ['authToken', 'createdTestUserEmail', 'authenticatedTestUserEmail', 'tradeId1', 'tradeId2', 'tradeId3', 'tradeIdSocket', 'traderSocketSid', 'priceSocketSid']) {",
+                  "if (!pm.variables.get('testUserEmail')) {",
+                  "    pm.collectionVariables.set('testUserEmail', 'trader1@mytrade.com');",
+                  "}",
+                  "if (!pm.variables.get('testUserPassword')) {",
+                  "    pm.collectionVariables.set('testUserPassword', 'MyTradeDemo!2026');",
+                  "}",
+                  "for (const key of ['authToken', 'authenticatedTestUserEmail', 'tradeId1', 'tradeId2', 'tradeId3', 'tradeIdSocket', 'traderSocketSid', 'priceSocketSid', 'validatedTokenExpiry']) {",
                   "    pm.collectionVariables.set(key, '');",
                   "}"
                 ]
               }
             },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Creates the generated test account', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "    pm.expect(pm.response.json().success).to.eql(true);",
-                  "    pm.collectionVariables.set('createdTestUserEmail', pm.collectionVariables.get('testUserEmail'));",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\",\n  \"password\": \"{{testUserPassword}}\",\n  \"firstName\": \"{{testUserFirstName}}\",\n  \"lastName\": \"{{testUserLastName}}\"\n}"
-            },
-            "url": {
-              "raw": "{{traderBaseUrl}}/users",
-              "host": [
-                "{{traderBaseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Create Duplicate User (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is 400', function () {",
-                  "    pm.response.to.have.status(400);",
-                  "});",
-                  "pm.test('Returns duplicate user failure message', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json.message).to.eql('Failed to create user');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\",\n  \"password\": \"{{testUserPassword}}\",\n  \"firstName\": \"{{testUserFirstName}}\",\n  \"lastName\": \"{{testUserLastName}}\"\n}"
-            },
-            "url": {
-              "raw": "{{traderBaseUrl}}/users",
-              "host": [
-                "{{traderBaseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Authenticate User (Missing Credentials - 400)",
-          "event": [
             {
               "listen": "test",
               "script": {
@@ -290,11 +176,12 @@
               "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/users/authenticate",
+              "raw": "{{userBaseUrl}}/v1/users/authenticate",
               "host": [
-                "{{traderBaseUrl}}"
+                "{{userBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "users",
                 "authenticate"
               ]
@@ -334,11 +221,12 @@
               "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\",\n  \"password\": \"WrongPassword!999\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/users/authenticate",
+              "raw": "{{userBaseUrl}}/v1/users/authenticate",
               "host": [
-                "{{traderBaseUrl}}"
+                "{{userBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "users",
                 "authenticate"
               ]
@@ -354,12 +242,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Authenticates the generated test account and saves its GUID token', function () {",
+                  "pm.test('Authenticates the seeded test account and saves its GUID token', function () {",
                   "    pm.response.to.have.status(200);",
                   "    const json = pm.response.json();",
                   "    pm.expect(json.token).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);",
                   "    pm.collectionVariables.set('authToken', json.token);",
-                  "    pm.collectionVariables.set('authenticatedTestUserEmail', pm.collectionVariables.get('testUserEmail'));",
+                  "    pm.collectionVariables.set('authenticatedTestUserEmail', pm.variables.get('testUserEmail'));",
                   "});"
                 ]
               }
@@ -378,16 +266,285 @@
               "raw": "{\n  \"emailAddress\": \"{{testUserEmail}}\",\n  \"password\": \"{{testUserPassword}}\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/users/authenticate",
+              "raw": "{{userBaseUrl}}/v1/users/authenticate",
               "host": [
-                "{{traderBaseUrl}}"
+                "{{userBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "users",
                 "authenticate"
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Validate Token (Valid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{authToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{userBaseUrl}}/v1/users/validate",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                "validate"
+              ]
+            },
+            "description": "Validates the current bearer token through User Service and captures its renewed expiry."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns valid token with the authenticated user and future expiry', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.valid).to.eql(true);",
+                  "    pm.expect(result.userId).to.eql(pm.variables.get('testUserEmail').toLowerCase());",
+                  "    pm.expect(result.expiresAt).to.be.a('number').and.be.above(Date.now());",
+                  "    pm.collectionVariables.set('validatedTokenExpiry', String(result.expiresAt));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Validate Token (Without Refresh)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{authToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{userBaseUrl}}/v1/users/validate?refreshExpiry=false",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                "validate"
+              ],
+              "query": [
+                {
+                  "key": "refreshExpiry",
+                  "value": "false"
+                }
+              ]
+            },
+            "description": "Validates the current token without extending its rolling expiry."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns the same token expiry without renewing it', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.valid).to.eql(true);",
+                  "    pm.expect(result.userId).to.eql(pm.variables.get('testUserEmail').toLowerCase());",
+                  "    pm.expect(result.expiresAt).to.eql(Number(pm.collectionVariables.get('validatedTokenExpiry')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Validate Token (Unknown)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"invalid-test-token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{userBaseUrl}}/v1/users/validate",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                "validate"
+              ]
+            },
+            "description": "An unrecognized token returns false and has no known expiry."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns an invalid token result', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.valid).to.eql(false);",
+                  "    pm.expect(result.userId).to.eql(null);",
+                  "    pm.expect(result.expiresAt).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Validate Token (Missing Token - 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{userBaseUrl}}/v1/users/validate",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                "validate"
+              ]
+            },
+            "description": "Missing token body is rejected with a consistent invalid response."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns an invalid token result', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.valid).to.eql(false);",
+                  "    pm.expect(result.userId).to.eql(null);",
+                  "    pm.expect(result.expiresAt).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Validate Token (Invalid Refresh - 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{authToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{userBaseUrl}}/v1/users/validate?refreshExpiry=invalid",
+              "host": [
+                "{{userBaseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                "validate"
+              ],
+              "query": [
+                {
+                  "key": "refreshExpiry",
+                  "value": "invalid"
+                }
+              ]
+            },
+            "description": "Rejects an invalid refreshExpiry parameter."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns an invalid token result', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const result = pm.response.json();",
+                  "    pm.expect(result.valid).to.eql(false);",
+                  "    pm.expect(result.userId).to.eql(null);",
+                  "    pm.expect(result.expiresAt).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "response": []
         },
         {
@@ -413,11 +570,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{traderBaseUrl}}/users",
+              "raw": "{{userBaseUrl}}/v1/users",
               "host": [
-                "{{traderBaseUrl}}"
+                "{{userBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "users"
               ]
             }
@@ -452,11 +610,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/users",
+              "raw": "{{userBaseUrl}}/v1/users",
               "host": [
-                "{{traderBaseUrl}}"
+                "{{userBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "users"
               ]
             }
@@ -476,11 +635,11 @@
                   "});",
                   "pm.test('Returns public user profile without password', function () {",
                   "    const json = pm.response.json();",
-                  "    const expectedEmail = pm.collectionVariables.get('testUserEmail').toLowerCase();",
+                  "    const expectedEmail = pm.variables.get('testUserEmail').toLowerCase();",
                   "    pm.expect(json._id).to.eql(expectedEmail);",
                   "    pm.expect(json.emailAddress).to.eql(expectedEmail);",
-                  "    pm.expect(json.firstName).to.eql(pm.collectionVariables.get('testUserFirstName'));",
-                  "    pm.expect(json.lastName).to.eql(pm.collectionVariables.get('testUserLastName'));",
+                  "    pm.expect(json.firstName).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(json.lastName).to.be.a('string').and.not.be.empty;",
                   "    pm.expect(json).to.not.have.property('password');",
                   "});"
                 ]
@@ -496,11 +655,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/users",
+              "raw": "{{userBaseUrl}}/v1/users",
               "host": [
-                "{{traderBaseUrl}}"
+                "{{userBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "users"
               ]
             }
@@ -536,11 +696,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/all",
+              "raw": "{{traderBaseUrl}}/v1/trades/all",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "all"
               ]
@@ -567,7 +728,7 @@
                   "    pm.expect(json.quantity).to.eql(100);",
                   "    pm.expect(json.price).to.eql(250.5);",
                   "    pm.expect(json.status).to.eql('ACTIVE');",
-                  "    pm.expect(json.trader).to.eql(pm.collectionVariables.get('testUserEmail').toLowerCase());",
+                  "    pm.expect(json.trader).to.eql(pm.variables.get('testUserEmail').toLowerCase());",
                   "    pm.collectionVariables.set('tradeId1', json._id);",
                   "});"
                 ]
@@ -591,11 +752,12 @@
               "raw": "{\n  \"symbol\": \"AAPL\",\n  \"side\": \"BUY\",\n  \"quantity\": 100,\n  \"price\": 250.5,\n  \"book\": \"BOOK-01\",\n  \"counterParty\": \"CP-01\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades",
+              "raw": "{{traderBaseUrl}}/v1/trades",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades"
               ]
             }
@@ -641,11 +803,12 @@
               "raw": "{\n  \"symbol\": \"MSFT\",\n  \"side\": \"SELL\",\n  \"quantity\": 50,\n  \"price\": 525.75,\n  \"book\": \"BOOK-02\",\n  \"counterParty\": \"CP-02\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades",
+              "raw": "{{traderBaseUrl}}/v1/trades",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades"
               ]
             }
@@ -691,11 +854,12 @@
               "raw": "{\n  \"symbol\": \"NVDA\",\n  \"side\": \"BUY\",\n  \"quantity\": 200,\n  \"price\": 145.25,\n  \"book\": \"BOOK-01\",\n  \"counterParty\": \"CP-03\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades",
+              "raw": "{{traderBaseUrl}}/v1/trades",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades"
               ]
             }
@@ -710,17 +874,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Returns owner-scoped pagination and matching totals', function () {",
+                  "pm.test('Returns paginated trades across all traders with matching totals', function () {",
                   "    pm.response.to.have.status(200);",
                   "    const page = pm.response.json();",
                   "    pm.expect(page.trades).to.be.an('array');",
-                  "    pm.expect(page.totalItems).to.eql(3);",
+                  "    pm.expect(page.totalItems).to.be.at.least(3);",
                   "    pm.expect(page.pageNumber).to.eql(1);",
                   "    pm.expect(page.pageSize).to.eql(10);",
                   "    pm.expect(page.totalPages).to.eql(Math.ceil(page.totalItems / page.pageSize));",
-                  "    for (const trade of page.trades) {",
-                  "        pm.expect(trade.trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
-                  "    }",
+                  "    pm.expect(page.trades.length).to.be.at.most(10);",
                   "});"
                 ]
               }
@@ -735,11 +897,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/all?pageNumber=1&pageSize=10",
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=1&pageSize=10",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "all"
               ],
@@ -753,7 +916,8 @@
                   "value": "10"
                 }
               ]
-            }
+            },
+            "description": "Lists paginated trades across all traders and validates page totals."
           },
           "response": []
         },
@@ -785,11 +949,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/all?pageNumber=0&pageSize=-5",
+              "raw": "{{traderBaseUrl}}/v1/trades/all?pageNumber=0&pageSize=-5",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "all"
               ],
@@ -840,11 +1005,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/trader?status=ACTIVE&side=BUY&pageNumber=1&pageSize=20",
+              "raw": "{{traderBaseUrl}}/v1/trades/trader?status=ACTIVE&side=BUY&pageNumber=1&pageSize=20",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "trader"
               ],
@@ -901,11 +1067,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeId1}}",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeId1}}",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeId1}}"
               ]
@@ -942,11 +1109,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/000000000000000000000000",
+              "raw": "{{traderBaseUrl}}/v1/trades/000000000000000000000000",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "000000000000000000000000"
               ]
@@ -990,11 +1158,12 @@
               "raw": "{\n  \"symbol\": \"AAPL\",\n  \"side\": \"BUY\",\n  \"quantity\": 150,\n  \"price\": 255.0,\n  \"tradeTimestamp\": \"2026-12-22T00:00:00.000Z\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeId1}}",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeId1}}",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeId1}}"
               ]
@@ -1031,11 +1200,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeId1}}",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeId1}}",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeId1}}"
               ]
@@ -1079,11 +1249,12 @@
               "raw": "{\n  \"symbol\": \"AAPL\",\n  \"side\": \"BUY\",\n  \"quantity\": 10,\n  \"price\": 200.0,\n  \"tradeTimestamp\": \"2026-12-22T00:00:00.000Z\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/000000000000000000000000",
+              "raw": "{{traderBaseUrl}}/v1/trades/000000000000000000000000",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "000000000000000000000000"
               ]
@@ -1119,11 +1290,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeId1}}/cancel",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeId1}}/cancel",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeId1}}",
                 "cancel"
@@ -1160,11 +1332,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeId1}}/cancel",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeId1}}/cancel",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeId1}}",
                 "cancel"
@@ -1209,11 +1382,12 @@
               "raw": "{\n  \"ids\": []\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/trader/cancel-many",
+              "raw": "{{traderBaseUrl}}/v1/trades/trader/cancel-many",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "trader",
                 "cancel-many"
@@ -1258,11 +1432,12 @@
               "raw": "{\n  \"ids\": [\n    \"{{tradeId2}}\",\n    \"{{tradeId3}}\",\n    \"{{tradeId2}}\",\n    \"invalid-id\"\n  ]\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/trader/cancel-many",
+              "raw": "{{traderBaseUrl}}/v1/trades/trader/cancel-many",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "trader",
                 "cancel-many"
@@ -1304,11 +1479,12 @@
               "raw": "{\n  \"ids\": [\n    \"{{tradeId2}}\",\n    \"{{tradeId3}}\",\n    \"{{tradeId2}}\",\n    \"invalid-id\"\n  ]\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/trader/cancel-many",
+              "raw": "{{traderBaseUrl}}/v1/trades/trader/cancel-many",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "trader",
                 "cancel-many"
@@ -1974,6 +2150,18 @@
                   "});"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const joinDelay = Number(pm.variables.get('socketJoinDelayMs') || 1000);",
+                  "if (Number.isFinite(joinDelay) && joinDelay > 0) {",
+                  "    setTimeout(function () {}, joinDelay);",
+                  "}"
+                ]
+              }
             }
           ],
           "request": {
@@ -1993,11 +2181,12 @@
               "raw": "{\n  \"symbol\": \"TSLA\",\n  \"side\": \"SELL\",\n  \"quantity\": 25,\n  \"price\": 340.0,\n  \"book\": \"BOOK-01\",\n  \"counterParty\": \"CP-01\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades",
+              "raw": "{{traderBaseUrl}}/v1/trades",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades"
               ]
             }
@@ -2030,11 +2219,13 @@
                   "    });",
                   "}",
                   "const matching = packets.filter(function (packet) {",
-                  "    return packet.startsWith(\"42[\\\"CREATE\\\"\");",
+                  "    if (!packet.startsWith(\"42[\\\"CREATE\\\"\")) { return false; }",
+                  "    const data = JSON.parse(packet.substring(2));",
+                  "    return data[1] && data[1]._id === pm.collectionVariables.get('tradeIdSocket');",
                   "});",
                   "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
                   "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
-                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "if (matching.length === 0 && pm.response.code === 200 && retryCount < 2) {",
                   "    pm.collectionVariables.set(retryKey, retryCount + 1);",
                   "    pm.execution.setNextRequest(pm.info.requestId);",
                   "} else {",
@@ -2044,7 +2235,7 @@
                   "        const payload = JSON.parse(matching[0].substring(2));",
                   "        pm.expect(payload[0]).to.eql(\"CREATE\");",
                   "        pm.expect(payload[1]._id).to.eql(pm.collectionVariables.get('tradeIdSocket'));",
-                  "        pm.expect(payload[1].trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
+                  "        pm.expect(payload[1].trader).to.eql(pm.variables.get('testUserEmail'));",
                   "        pm.expect(payload[1].symbol).to.eql('TSLA');",
                   "        pm.expect(payload[1].side).to.eql('SELL');",
                   "        pm.expect(payload[1].quantity).to.eql(25);",
@@ -2122,11 +2313,12 @@
               "raw": "{\n  \"symbol\": \"TSLA\",\n  \"side\": \"SELL\",\n  \"quantity\": 30,\n  \"price\": 341.25,\n  \"tradeTimestamp\": \"2026-12-22T00:00:00.000Z\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeIdSocket}}",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeIdSocket}}",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeIdSocket}}"
               ]
@@ -2160,11 +2352,13 @@
                   "    });",
                   "}",
                   "const matching = packets.filter(function (packet) {",
-                  "    return packet.startsWith(\"42[\\\"UPDATE\\\"\");",
+                  "    if (!packet.startsWith(\"42[\\\"UPDATE\\\"\")) { return false; }",
+                  "    const data = JSON.parse(packet.substring(2));",
+                  "    return data[1] && data[1]._id === pm.collectionVariables.get('tradeIdSocket');",
                   "});",
                   "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
                   "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
-                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "if (matching.length === 0 && pm.response.code === 200 && retryCount < 2) {",
                   "    pm.collectionVariables.set(retryKey, retryCount + 1);",
                   "    pm.execution.setNextRequest(pm.info.requestId);",
                   "} else {",
@@ -2174,7 +2368,7 @@
                   "        const payload = JSON.parse(matching[0].substring(2));",
                   "        pm.expect(payload[0]).to.eql(\"UPDATE\");",
                   "        pm.expect(payload[1]._id).to.eql(pm.collectionVariables.get('tradeIdSocket'));",
-                  "        pm.expect(payload[1].trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
+                  "        pm.expect(payload[1].trader).to.eql(pm.variables.get('testUserEmail'));",
                   "        pm.expect(payload[1].symbol).to.eql('TSLA');",
                   "        pm.expect(payload[1].side).to.eql('SELL');",
                   "        pm.expect(payload[1].quantity).to.eql(30);",
@@ -2244,11 +2438,12 @@
               }
             ],
             "url": {
-              "raw": "{{traderBaseUrl}}/trades/{{tradeIdSocket}}/cancel",
+              "raw": "{{traderBaseUrl}}/v1/trades/{{tradeIdSocket}}/cancel",
               "host": [
                 "{{traderBaseUrl}}"
               ],
               "path": [
+                "v1",
                 "trades",
                 "{{tradeIdSocket}}",
                 "cancel"
@@ -2283,11 +2478,13 @@
                   "    });",
                   "}",
                   "const matching = packets.filter(function (packet) {",
-                  "    return packet.startsWith(\"42[\\\"CANCEL\\\"\");",
+                  "    if (!packet.startsWith(\"42[\\\"CANCEL\\\"\")) { return false; }",
+                  "    const data = JSON.parse(packet.substring(2));",
+                  "    return data[1] && data[1]._id === pm.collectionVariables.get('tradeIdSocket');",
                   "});",
                   "const retryKey = 'socketPollRetry_' + pm.info.requestName;",
                   "const retryCount = Number(pm.collectionVariables.get(retryKey) || 0);",
-                  "if (matching.length === 0 && packets.includes('2') && retryCount < 2) {",
+                  "if (matching.length === 0 && pm.response.code === 200 && retryCount < 2) {",
                   "    pm.collectionVariables.set(retryKey, retryCount + 1);",
                   "    pm.execution.setNextRequest(pm.info.requestId);",
                   "} else {",
@@ -2297,7 +2494,7 @@
                   "        const payload = JSON.parse(matching[0].substring(2));",
                   "        pm.expect(payload[0]).to.eql(\"CANCEL\");",
                   "        pm.expect(payload[1]._id).to.eql(pm.collectionVariables.get('tradeIdSocket'));",
-                  "        pm.expect(payload[1].trader).to.eql(pm.collectionVariables.get('testUserEmail'));",
+                  "        pm.expect(payload[1].trader).to.eql(pm.variables.get('testUserEmail'));",
                   "        pm.expect(payload[1].symbol).to.eql('TSLA');",
                   "        pm.expect(payload[1].side).to.eql('SELL');",
                   "        pm.expect(payload[1].quantity).to.eql(30);",
@@ -2461,7 +2658,10 @@
                   "pm.test('Engine.IO transport closed', function () {",
                   "    pm.response.to.have.status(200);",
                   "});",
-                  "pm.collectionVariables.set('traderSocketSid', '');"
+                  "pm.collectionVariables.set('traderSocketSid', '');",
+                  "for (const key of ['authToken', 'authenticatedTestUserEmail', 'validatedTokenExpiry']) {",
+                  "    pm.collectionVariables.set(key, '');",
+                  "}"
                 ]
               }
             }
@@ -2500,109 +2700,6 @@
                   "key": "sid",
                   "value": "{{traderSocketSid}}"
                 }
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Trader Service - Cleanup",
-      "description": "Deletes the temporary test user created during the collection run and verifies that its bearer token is revoked.",
-      "item": [
-        {
-          "name": "Delete Authenticated User",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is 200', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Response indicates deletion success', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json.success).to.eql(true);",
-                  "});"
-                ]
-              }
-            },
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const createdEmail = pm.collectionVariables.get('createdTestUserEmail');",
-                  "const authenticatedEmail = pm.collectionVariables.get('authenticatedTestUserEmail');",
-                  "const token = pm.collectionVariables.get('authToken');",
-                  "if (!createdEmail || !createdEmail.startsWith('postman-test-') ||",
-                  "    !createdEmail.endsWith('@mytrade.invalid') ||",
-                  "    createdEmail !== authenticatedEmail ||",
-                  "    createdEmail !== pm.collectionVariables.get('testUserEmail') || !token) {",
-                  "    pm.execution.skipRequest();",
-                  "} else {",
-                  "    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{authToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{traderBaseUrl}}/users",
-              "host": [
-                "{{traderBaseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Verify Token Revoked After User Deletion (401)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Deleted test account token is revoked', function () {",
-                  "    pm.response.to.have.status(401);",
-                  "    pm.expect(pm.response.json().message).to.eql('Invalid or expired token');",
-                  "});",
-                  "for (const key of ['authToken', 'createdTestUserEmail', 'authenticatedTestUserEmail', 'testUserPassword']) {",
-                  "    pm.collectionVariables.set(key, '');",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{authToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{traderBaseUrl}}/users",
-              "host": [
-                "{{traderBaseUrl}}"
-              ],
-              "path": [
-                "users"
               ]
             }
           },

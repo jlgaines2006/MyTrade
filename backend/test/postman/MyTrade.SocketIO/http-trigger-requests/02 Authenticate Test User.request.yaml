@@ -1,8 +1,8 @@
 $kind: http-request
 name: Authenticate Test User
 method: POST
-url: "{{traderBaseUrl}}/users/authenticate"
-description: Authenticates the temporary user and saves its token for the Socket.IO join message and HTTP trade requests.
+url: "{{userBaseUrl}}/v1/users/authenticate"
+description: Authenticates a seeded test user (default trader1@mytrade.com) and saves its token for the Socket.IO join message and HTTP trade requests.
 headers:
   - key: Content-Type
     value: application/json
@@ -14,6 +14,18 @@ body:
       "password": "{{socketTestPassword}}"
     }
 scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |
+      if (!pm.variables.get('socketTestEmail')) {
+          pm.collectionVariables.set('socketTestEmail', pm.environment.get('testUserEmail') || 'trader1@mytrade.com');
+      }
+      if (!pm.variables.get('socketTestPassword')) {
+          pm.collectionVariables.set('socketTestPassword', pm.environment.get('testUserPassword') || 'MyTradeDemo!2026');
+      }
+      pm.collectionVariables.set('socketAuthToken', '');
+      pm.collectionVariables.set('socketTradeId', '');
+      pm.collectionVariables.set('authenticatedSocketTestEmail', '');
   - type: afterResponse
     language: text/javascript
     code: |
@@ -22,5 +34,5 @@ scripts:
           const response = pm.response.json();
           pm.expect(response.token).to.be.a('string').and.not.be.empty;
           pm.collectionVariables.set('socketAuthToken', response.token);
-          pm.collectionVariables.set('authenticatedSocketTestEmail', pm.collectionVariables.get('socketTestEmail'));
+          pm.collectionVariables.set('authenticatedSocketTestEmail', pm.variables.get('socketTestEmail'));
       });

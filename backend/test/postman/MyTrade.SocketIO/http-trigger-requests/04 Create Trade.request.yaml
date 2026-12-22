@@ -1,7 +1,7 @@
 $kind: http-request
 name: Create Trade
 method: POST
-url: "{{traderBaseUrl}}/trades"
+url: "{{traderBaseUrl}}/v1/trades"
 description: Send with the Trader Socket.IO request connected and joined. A CREATE event with the saved trade is expected.
 headers:
   - key: Authorization

@@ -1,0 +1,25 @@
+$kind: http-request
+name: Validate Test User Token
+method: POST
+url: "{{userBaseUrl}}/v1/users/validate"
+description: Validates the token through User Service and returns its current user ID and expiry.
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |
+    {
+      "token": "{{socketAuthToken}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('User Service returns token validity, user and expiry', function () {
+          pm.response.to.have.status(200);
+          const result = pm.response.json();
+          pm.expect(result.valid).to.eql(true);
+          pm.expect(result.userId).to.eql(pm.collectionVariables.get('socketTestEmail'));
+          pm.expect(result.expiresAt).to.be.a('number').and.be.above(Date.now());
+      });

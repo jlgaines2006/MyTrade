@@ -38,14 +38,9 @@ export class UserController {
     /// Registers the account and authentication endpoints with the Express router.
     /// </summary>
     public initializeRoutes(): void {
-        this.router.post("/v1/users",
-            (req: Request, res: Response) => this.CreateUser(req, res));
 
         this.router.get("/v1/users",
             (req: Request, res: Response) => this.GetUser(req, res));
-
-        this.router.delete("/v1/users",
-            (req: Request, res: Response) => this.DeleteUser(req, res));
 
         this.router.post("/v1/users/authenticate",
             (req: Request, res: Response) => this.AuthenticateUser(req, res));
@@ -107,38 +102,6 @@ export class UserController {
     }
 
     /// <summary>
-    /// Validates the registration details and creates a user account.
-    /// </summary>
-    public async CreateUser(req: Request, res: Response): Promise<void> {
-        try {
-            const { emailAddress, password, firstName, lastName } =
-                req.body ?? {};
-
-            if (typeof emailAddress !== "string" || !emailAddress.trim() ||
-                typeof password !== "string" || !password ||
-                typeof firstName !== "string" || !firstName.trim() ||
-                typeof lastName !== "string" || !lastName.trim()) {
-                res.status(400).json({ message: "All user fields are required" });
-                return;
-            }
-
-            const created = await this._userDataService.CreateUser(
-                emailAddress, password, firstName, lastName
-            );
-
-            if (!created) {
-                res.status(400).json({ message: "Failed to create user" });
-                return;
-            }
-
-            res.status(201).json({ success: true });
-        } catch (err) {
-            this._logManager.error("UserController.CreateUser failed");
-            res.status(500).json({ message: "Failed to create user" });
-        }
-    }
-
-    /// <summary>
     /// Retrieves the authenticated user's public account details.
     /// </summary>
     public async GetUser(req: Request, res: Response): Promise<void> {
@@ -162,29 +125,7 @@ export class UserController {
         }
     }
 
-    /// <summary>
-    /// Deletes the authenticated user's account and revokes its tokens.
-    /// </summary>
-    public async DeleteUser(req: Request, res: Response): Promise<void> {
-        try {
-            const emailAddress = this.authorizeUser(req, res);
-            if (!emailAddress) {
-                return;
-            }
 
-            const deleted = await this._userDataService.DeleteUser(emailAddress);
-
-            if (!deleted) {
-                res.status(404).json({ message: "User not found" });
-                return;
-            }
-
-            res.json({ success: true });
-        } catch (err) {
-            this._logManager.error("UserController.DeleteUser failed");
-            res.status(500).json({ message: "Failed to delete user" });
-        }
-    }
 
     /// <summary>
     /// Authenticates the supplied credentials and returns a bearer token on success.

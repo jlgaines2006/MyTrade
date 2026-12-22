@@ -1,7 +1,7 @@
 $kind: http-request
 name: Cancel Trade
 method: PATCH
-url: "{{traderBaseUrl}}/trades/{{socketTradeId}}/cancel"
+url: "{{traderBaseUrl}}/v1/trades/{{socketTradeId}}/cancel"
 description: Cancels the test trade. A CANCEL event with status CANCELLED is expected.
 headers:
   - key: Authorization

@@ -31,26 +31,6 @@ export class UserDataService extends BaseService{
         );
     }
 
-    /// <summary>
-    /// Creates an account for the supplied email address and personal details.
-    /// </summary>
-    public CreateUser(
-        emailAddress: string,
-        password: string,
-        firstName: string,
-        lastName: string
-    ): Promise<boolean> {
-        return this._userManager.CreateUser(
-            emailAddress, password, firstName, lastName
-        )
-            .then((created: boolean) => {
-                return created;
-            })
-            .catch(() => {
-                this._logManager.error("[CreateUser] Failed to create user.");
-                return false;
-            });
-    }
 
     /// <summary>
     /// Retrieves the public user profile without disclosing the password.
@@ -66,25 +46,6 @@ export class UserDataService extends BaseService{
             });
     }
 
-    /// <summary>
-    /// Deletes the account identified by its login email address and removes its tokens.
-    /// </summary>
-    public DeleteUser(emailAddress: string): Promise<boolean> {
-        return this._userManager.DeleteUser(emailAddress)
-            .then((deleted: boolean) => {
-                if (deleted) {
-                    const cleanEmail = this._userManager.NormalizeEmailAddress(emailAddress);
-
-                    this._tokenDataService.removeUserTokens(cleanEmail);
-                }
-
-                return deleted;
-            })
-            .catch(() => {
-                this._logManager.error("[DeleteUser] Failed to delete user.");
-                return false;
-            });
-    }
 
     /// <summary>
     /// Authenticates the supplied credentials and stores the returned GUID with the user ID.
